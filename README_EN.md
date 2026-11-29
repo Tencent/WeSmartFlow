@@ -273,6 +273,21 @@ Security defaults:
 - The backend listens on `127.0.0.1` by default. Set `BACKEND_HOST=0.0.0.0` explicitly behind a reverse proxy/firewall when external access is required.
 - The admin console requires explicit `ADMIN_USERNAME` / `ADMIN_PASSWORD`; all `/api/admin` routes return 503 when unset.
 
+#### Offline deployment
+
+Install dependencies, build the frontend and cache the model weights before disconnecting. In the repository-root `.env`, point `LLM_BASE_URL` to the local OpenAI-compatible endpoint (for example, `http://127.0.0.1:8081/v1`). Set `LLM_MODEL` to the served model name and `LLM_API_KEY` to a nonempty value the server accepts. Users who configured their own model in Settings should also check that endpoint.
+
+For a text-only check, use a test account with no personal provider keys, leave `TAVILY_API_KEY`, `ANYSEARCH_API_KEY`, `IMG_API_KEY` and `KG_EMBEDDING_API_KEY` empty, and turn off audio for the course.
+
+| Operation | With public internet access blocked |
+|-----------|-------------------------------------|
+| Sign in | Email codes work with a local SMTP service that supports TLS and authentication. The code request returns `503` when SMTP is unconfigured. GitHub and WeChat sign-in need their respective services. |
+| Import material | A Markdown upload stores the file locally and records it in SQLite. Background knowledge extraction sends the content to the configured model. After the upload returns `201`, wait for document status `ready` to read the text back. |
+| Generate an immersive course | The local model needs tool calling so the planner can write an outline. The planner and researcher can still use arXiv and web fetching without a search API key. Prepare the [LaTeX tools and theme](#enable-immersive-pdf-courseware-optional) in advance for PDF generation. |
+| Open the web UI | The sign-in page requests Google Fonts and still renders when the font is blocked. Some visualization scripts and PDF character maps also load from CDNs. |
+
+For an internet-isolated deployment, restrict outbound access for both the backend and the browser while allowing local services. Try signing in, uploading a sample lesson and reading it back. To verify a course, check the generation stream for progress or errors and open the resulting PDF.
+
 ### 4. Start the backend and frontend
 
 ```bash
