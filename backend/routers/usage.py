@@ -5,6 +5,7 @@ API 使用量路由
   GET /api/usage/credits        → 当期 credits 总览（按场景/类别/token 拆分）
   GET /api/usage/credits/quota  → 持久余额/当月消费/奖励状态
   GET /api/usage/credits/events → 当期用量明细
+  GET /api/usage/credits/analytics → 按时间/会话/API 拆分的消耗分析
   GET /api/usage/credits/platform → 平台侧总览（含系统任务）
 """
 
@@ -76,6 +77,45 @@ def credits_events(
 ):
     """当期用量明细，用于排查异常消耗。"""
     return {"events": list_usage_events(user_id, limit=limit, period=period)}
+
+
+@router.get("/credits/analytics")
+def credits_analytics(
+    start: Optional[str] = Query(None, description="起始时间（UTC ISO），默认 30 天前"),
+    end: Optional[str] = Query(None, description="结束时间（UTC ISO，不含），默认现在"),
+    tz_offset: int = Query(0, ge=-840, le=840, description="用户时区相对 UTC 的分钟数"),
+    granularity: Optional[str] = Query(None, pattern="^(hour|day|week|month)$"),
+    session_id: Optional[str] = Query(
+        None, max_length=64, description="只看某会话；none 表示未归属会话的调用"
+    ),
+    category: Optional[str] = Query(
+        None, pattern="^(llm|embedding|search|image|audio)$"
+    ),
+    include_own_key: bool = Query(
+        False, description="并入自配 Key 的调用（估算，不扣积分）"
+    ),
+    event_limit: int = Query(100, ge=1, le=500, description="明细每页条数"),
+    event_offset: int = Query(0, ge=0, description="明细分页偏移"),
+    user_id: str = Depends(get_current_user),
+):
+    """积分消耗分析：时间序列、按 API / 场景 / 会话拆分，以及最近明细。
+
+    积分与人民币换算见响应中的 ``credits_per_yuan``（1 元 = 1,000,000 积分）。
+    """
+    from services.usage_analytics import get_usage_analytics
+
+    return get_usage_analytics(
+        user_id,
+        start=start,
+        end=end,
+        tz_offset_minutes=tz_offset,
+        granularity=granularity,
+        session_id=session_id,
+        category=category,
+        include_own_key=include_own_key,
+        event_limit=event_limit,
+        event_offset=event_offset,
+    )
 
 
 @router.get("/credits/platform")

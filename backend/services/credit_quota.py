@@ -33,6 +33,9 @@ def is_using_platform_key(user_id: str, category: str) -> bool:
 
     category: 'llm' | 'search' | 'image'
     """
+    if user_id == "__system__":
+        # 系统保留用户（每日课程等平台统一生成的内容）不计入任何用户额度
+        return False
     if category == "llm":
         user_key = get_setting(user_id, "llm_api_key")
     elif category == "search":

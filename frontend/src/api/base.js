@@ -56,27 +56,72 @@ function buildAuthHeaders(extra = {}) {
   return headers;
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 45000;
+
+function withTimeoutSignal(callerSignal, timeoutMs) {
+  if (!timeoutMs || timeoutMs <= 0) {
+    return { signal: callerSignal, cleanup: () => {} };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException("请求超时", "TimeoutError"));
+  }, timeoutMs);
+  const onCallerAbort = () => controller.abort(callerSignal.reason);
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort(callerSignal.reason);
+    } else {
+      callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      if (callerSignal) {
+        callerSignal.removeEventListener("abort", onCallerAbort);
+      }
+    },
+  };
+}
+
 /**
  * 通用 JSON 请求：自动序列化 body、解析 JSON 响应、处理 401
  */
 async function request(method, path, body = null, options = {}) {
   const url = `${BASE_URL}${path}`;
+  const {
+    headers: extraHeaders,
+    timeout = DEFAULT_REQUEST_TIMEOUT_MS,
+    signal: callerSignal,
+    ...restOptions
+  } = options;
   const headers = {
     "Content-Type": "application/json",
-    ...buildAuthHeaders(options.headers),
+    ...buildAuthHeaders(extraHeaders),
   };
+  const { signal, cleanup } = withTimeoutSignal(callerSignal, timeout);
 
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : null,
-    ...options,
-  });
+  let res;
+  try {
+    res = await fetch(url, {
+      ...restOptions,
+      method,
+      headers,
+      signal,
+      body: body ? JSON.stringify(body) : null,
+    });
+  } finally {
+    cleanup();
+  }
 
   if (!res.ok) {
     if (res.status === 401) {
       handleUnauthorized();
-      return;
+      throw new ApiError(401, "登录状态已失效，请重新登录", {
+        code: "authentication_required",
+        request_id: res.headers.get("X-Request-ID") || "",
+      });
     }
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new ApiError(
@@ -99,10 +144,16 @@ async function request(method, path, body = null, options = {}) {
  */
 async function requestRaw(method, path, options = {}) {
   const url = `${BASE_URL}${path}`;
+  const {
+    headers: extraHeaders,
+    timeout = 0,
+    signal: callerSignal,
+    ...restOptions
+  } = options;
   const headers =
-    options.headers instanceof Headers
-      ? options.headers
-      : new Headers(options.headers || {});
+    extraHeaders instanceof Headers
+      ? extraHeaders
+      : new Headers(extraHeaders || {});
   const token = localStorage.getItem("wesmartflow-token");
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
@@ -110,7 +161,13 @@ async function requestRaw(method, path, options = {}) {
   if (!headers.has("X-Request-ID")) {
     headers.set("X-Request-ID", createRequestId());
   }
-  const res = await fetch(url, { ...options, method, headers });
+  const { signal, cleanup } = withTimeoutSignal(callerSignal, timeout);
+  let res;
+  try {
+    res = await fetch(url, { ...restOptions, method, headers, signal });
+  } finally {
+    cleanup();
+  }
   if (res.status === 401) {
     handleUnauthorized();
     return res;

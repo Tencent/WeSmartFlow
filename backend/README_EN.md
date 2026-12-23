@@ -32,7 +32,10 @@ backend/
 | Python 3.10+ | Backend and Agent runtime |
 | Node.js 24+ | Frontend build and ESLint; `environment.yml` currently installs Node.js 25 |
 | Frontend development dependencies | The backend visualization validator calls ESLint and reads its configuration |
-| Playwright + Chromium | EduViz browser checks and WeClaw card screenshots |
+| Playwright + Chromium | EduViz browser checks, WeClaw card screenshots, programmatic figures, video shot rendering |
+| ffmpeg + ffprobe | Explainer video encoding and export (`imageio-ffmpeg` does not include ffprobe) |
+| CJK fonts (Linux: fonts-noto-cjk) | Chinese text in video frames, figures, and card screenshots |
+| Topic source | Optional; daily course topics via `/api/items` (format in the main README); not included in this repo |
 | XeLaTeX, latexmk, SimplePlus Beamer | Optional PDF courseware generation |
 
 ## Installation & Launch
@@ -43,6 +46,7 @@ backend/
 python -m pip install -r backend/requirements.txt
 npm --prefix frontend install --include=dev
 python -m playwright install chromium
+python backend/scripts/check_deps.py   # dependency check
 # First setup only: create the root .env and fill in model and sign-in settings
 cp backend/.env.example .env
 ```
@@ -55,6 +59,50 @@ python main.py
 ```
 
 The default port is `8080`; `GET /health` checks service availability. Configuration is loaded from the repository-root `.env`. Optional LaTeX installation commands are in the [main README](../README_EN.md#enable-immersive-pdf-courseware-optional).
+
+### Linux setup and preflight
+
+These system package commands apply to Ubuntu and Debian. For containers, install the system packages, browser, and fonts in the image that runs the backend.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git git-lfs curl fontconfig fonts-noto-cjk lsof
+git lfs install
+git lfs pull
+```
+
+Run the commands below from the repository root. `environment.yml` installs Python, Node.js, FFmpeg, and the backend Python packages. The `edu-agent` environment name matches `start.sh`. For an existing environment, run `conda env update -n edu-agent -f environment.yml` and reactivate it.
+
+```bash
+conda env create -f environment.yml
+conda activate edu-agent
+(cd frontend && npm ci --include=dev)
+python -m playwright install --with-deps chromium
+```
+
+Run the Playwright installer as the backend service account. Installing system libraries requires administrator privileges, and the service account needs access to the browser cache. The backend uses `frontend/node_modules` for source validation, including when the frontend is deployed separately. Install the Explore dependencies if this host starts or builds the frontend. [Playwright browser installation](https://playwright.dev/python/docs/browsers)
+
+```bash
+for manifest in examples/*/package-lock.json; do
+  (cd "$(dirname "$manifest")" && npm ci --include=dev) || exit 1
+done
+```
+
+On first deployment, create and fill in the repository-root `.env` as shown above. Daily topic selection needs `/api/items` at `HOTBOARD_BASE_URL`. AI math topic selection needs arXiv access. The model gateway must serve the configured video Agent models, and the image reviewer must accept image inputs. Configure sign-in, speech synthesis, and optional search providers for the features you enable.
+
+Run preflight with the same account, Python executable, and environment variables as the backend service. It launches headless Chromium, encodes a sample MP4 with `ffmpeg`, and reads it with `ffprobe`.
+
+```bash
+python -m pip check
+python backend/scripts/check_deps.py
+```
+
+If preflight cannot find `ffprobe`, activate `edu-agent` and run `"$CONDA_PREFIX/bin/ffprobe" -version`. If the executable is missing, update the Conda environment as shown above. For systemd or a container, put the `edu-agent` environment's `bin` directory first on the service's `PATH`. You can also set `FFPROBE_BIN` to the absolute path of the environment's executable in the root `.env`. Restart the backend and resume the video from its checkpoint in the admin UI. The `imageio-ffmpeg` package supplies a fallback encoder. Finished video verification requires `ffprobe`.
+
+```bash
+# Example service command for systemd or a container, from backend/
+conda run --no-capture-output -n edu-agent sh -c 'export PATH="$CONDA_PREFIX/bin:$PATH"; exec python main.py'
+```
 
 ## Content generation tools
 

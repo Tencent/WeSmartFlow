@@ -166,6 +166,18 @@ class ImmersiveJobManager:
         job.task.cancel()
         return True
 
+    async def stop_all(self) -> None:
+        """优雅停机：取消所有仍在运行的沉浸式后台任务并等待其收尾。"""
+        tasks = [
+            job.task
+            for job in self._jobs.values()
+            if job.task is not None and not job.task.done()
+        ]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     def is_running(self, session_id: str) -> bool:
         job = self._jobs.get(session_id)
         return bool(job and job.task and not job.task.done())

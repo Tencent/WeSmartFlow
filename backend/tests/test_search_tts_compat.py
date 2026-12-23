@@ -215,18 +215,85 @@ class TTSFactorySelectionTests(unittest.TestCase):
         for name in _TTS_ENV + ("DASHSCOPE_API_KEY",):
             os.environ.pop(name, None)
 
-    def _get(self, user_key: str = "", **env):
+    def _get(self, user_key: str = "", user_extra=None, **env):
         from services import tts_factory
 
         os.environ.update(env)
+        user = {"tts_api_key": user_key, **(user_extra or {})}
         with (
             patch.object(tts_factory, "_dotenv_value", return_value=""),
-            patch.object(tts_factory, "_user_tts_key", return_value=user_key),
-            patch("database.get_setting", return_value=user_key),
+            patch("database.get_setting", lambda _u, k: user.get(k)),
             patch.object(tts_factory, "_attach_hooks", side_effect=lambda c, **_: c),
             patch.object(tts_factory.shutil, "which", return_value=None),
         ):
             return tts_factory.get_tts("alice")
+
+    def _configured(self, user_key: str = "", user_extra=None, **env):
+        from services import tts_factory
+
+        for name in _TTS_ENV + ("DASHSCOPE_API_KEY",):
+            os.environ.pop(name, None)
+        os.environ.update(env)
+        user = {"tts_api_key": user_key, **(user_extra or {})}
+        with (
+            patch.object(tts_factory, "_dotenv_value", return_value=""),
+            patch("database.get_setting", lambda _u, k: user.get(k)),
+        ):
+            return tts_factory.is_tts_configured("alice")
+
+    def test_user_compat_tts_uses_own_key_and_endpoint(self):
+        from agent_core.tool.tts.openai_compat import OpenAICompatTTS
+
+        tts = self._get(
+            "user-key",
+            {
+                "tts_base_url": "https://user.example/v1",
+                "tts_model": "tts-1",
+                "tts_voice": "alloy",
+            },
+            **self._compat_env(),
+        )
+        primary = tts._primary
+        self.assertIsInstance(primary, OpenAICompatTTS)
+        self.assertEqual(primary.api_key, "user-key")
+        self.assertEqual(primary.base_url, "https://user.example/v1")
+        self.assertEqual(primary.model, "tts-1")
+        self.assertEqual(primary.default_voice, "alloy")
+
+    def test_user_partial_compat_skips_tts(self):
+        tts = self._get(
+            "user-key",
+            {"tts_base_url": "https://user.example/v1"},
+            DASHSCOPE_API_KEY="dash-test-key",
+        )
+        self.assertIsNone(tts)
+
+    def test_configured_rules(self):
+        self.assertFalse(self._configured())
+        self.assertTrue(self._configured(DASHSCOPE_API_KEY="dash"))
+        self.assertTrue(self._configured(**self._compat_env()))
+        self.assertTrue(self._configured("user-key"))
+        self.assertTrue(
+            self._configured(
+                "user-key",
+                {"tts_base_url": "https://u.example/v1", "tts_model": "m"},
+            )
+        )
+        # 平台 TTS_* 只配一部分 / 用户只填了 Base URL：不可用
+        self.assertFalse(self._configured(TTS_API_KEY="x", DASHSCOPE_API_KEY="d"))
+        self.assertFalse(
+            self._configured("user-key", {"tts_base_url": "https://u.example/v1"})
+        )
+
+    def test_user_compat_key_is_not_used_as_dashscope_key(self):
+        from services import tts_factory
+
+        user = {"tts_api_key": "user-key", "tts_base_url": "https://u.example/v1"}
+        with (
+            patch.object(tts_factory, "_dotenv_value", return_value=""),
+            patch("database.get_setting", lambda _u, k: user.get(k)),
+        ):
+            self.assertEqual(tts_factory._dashscope_key("alice"), "")
 
     def _compat_env(self):
         return {
@@ -274,5 +341,201 @@ class TTSFactorySelectionTests(unittest.TestCase):
         self.assertGreater(hd, turbo)
 
 
+class SearchConfiguredTests(unittest.TestCase):
+    """设置页“联网搜索”状态与 live_science 共用同一个可用性判定。"""
+
+    def _configured(self, env, user_key=None):
+        from services import search_factory
+
+        base = {"TAVILY_API_KEY": "", "TAVILY_BASE_URL": ""}
+        with (
+            patch.dict(os.environ, {**base, **env}),
+            patch(
+                "database.get_setting",
+                lambda _u, k: user_key if k == "tavily_api_key" else None,
+            ),
+        ):
+            return search_factory.is_search_configured("alice")
+
+    def test_unconfigured(self):
+        self.assertFalse(self._configured({}))
+
+    def test_blank_key_is_unconfigured(self):
+        self.assertFalse(self._configured({"TAVILY_API_KEY": "  "}, user_key="  "))
+
+    def test_platform_key_counts(self):
+        self.assertTrue(self._configured({"TAVILY_API_KEY": "platform"}))
+
+    def test_user_key_counts(self):
+        self.assertTrue(self._configured({}, user_key="tvly-user"))
+
+    def test_features_endpoint_uses_same_rule(self):
+        from routers import settings as settings_router
+
+        getter = lambda _u, k: "tvly-user" if k == "tavily_api_key" else None  # noqa: E731
+        with (
+            patch.dict(os.environ, {"TAVILY_API_KEY": ""}),
+            patch("database.get_setting", getter),
+            patch.object(settings_router, "get_setting", getter),
+        ):
+            self.assertTrue(settings_router.get_features("alice")["search"])
+
+
+class LiveScienceSearchTests(unittest.TestCase):
+    """知识之境的史实调研走主应用同一个搜索工厂，不再写死 Tavily 官方地址。"""
+
+    @classmethod
+    def setUpClass(cls):
+        live_dir = Path(__file__).resolve().parents[2] / "examples" / "live_science"
+        sys.path.insert(0, str(live_dir))
+        import server
+
+        cls.server = server
+
+    def _result(self):
+        from agent_core.tool.search.base import SearchResult
+
+        return SearchResult(
+            query="q",
+            answer="一句摘要",
+            results=[
+                {"title": "标题", "url": "https://a.example", "content": "正文" * 400}
+            ],
+        )
+
+    def test_call_search_uses_factory_with_current_scope(self):
+        from services.external_usage import usage_scope
+
+        client = MagicMock()
+        client.search.return_value = self._result()
+        with (
+            usage_scope("alice", "live-science"),
+            patch(
+                "services.search_factory.get_search_client", return_value=client
+            ) as factory,
+        ):
+            text = self.server.call_search("牛顿")
+        factory.assert_called_once_with("alice", scene="live-science")
+        client.search.assert_called_once()
+        self.assertEqual(client.search.call_args.kwargs["search_depth"], "advanced")
+        self.assertIn("【摘要】一句摘要", text)
+        self.assertIn("【标题】https://a.example", text)
+        self.assertLessEqual(len(text.split("\n")[-1]), 600)
+
+    def test_call_search_follows_user_key_and_platform_base_url_rules(self):
+        """真实工厂：自配 Key 走官方地址，平台 Key 走部署方配置的兼容地址。"""
+        import requests
+        from services.external_usage import usage_scope
+
+        seen = []
+
+        def fake_post(session, url, data=None, timeout=None, **_kw):
+            seen.append((url, session.headers.get("Authorization")))
+            resp = MagicMock(status_code=200)
+            resp.json.return_value = {
+                "query": "q",
+                "results": [],
+                "usage": {"credits": 2},
+            }
+            return resp
+
+        env = {
+            "TAVILY_API_KEY": "platform",
+            "TAVILY_BASE_URL": "https://relay.example/v1",
+        }
+        for user_key, expected in (
+            (None, ("https://relay.example/v1/search", "Bearer platform")),
+            ("tvly-user", ("https://api.tavily.com/search", "Bearer tvly-user")),
+        ):
+            seen.clear()
+            with (
+                patch.dict(os.environ, env),
+                patch(
+                    "database.get_setting",
+                    lambda _u, k, uk=user_key: uk if k == "tavily_api_key" else None,
+                ),
+                patch.object(requests.Session, "post", fake_post),
+                patch("services.credit_quota.assert_available"),
+                patch("services.usage_meter.record_usage"),
+                usage_scope("alice", "live-science"),
+            ):
+                self.server.call_search("q")
+            self.assertEqual(seen, [expected])
+
+    def test_research_topic_skipped_when_search_unconfigured(self):
+        from services.external_usage import usage_scope
+
+        with (
+            usage_scope("alice", "live-science"),
+            patch("services.search_factory.is_search_configured", return_value=False),
+            patch.object(self.server, "call_search") as call,
+        ):
+            self.assertEqual(self.server.research_topic("牛顿", "high"), "")
+        call.assert_not_called()
+
+    def test_research_topic_tolerates_failed_queries(self):
+        from services.external_usage import usage_scope
+
+        with (
+            usage_scope("alice", "live-science"),
+            patch("services.search_factory.is_search_configured", return_value=True),
+            patch.object(
+                self.server,
+                "call_search",
+                side_effect=[RuntimeError("boom"), "ok", "ok"],
+            ),
+        ):
+            text = self.server.research_topic("牛顿", "high")
+        self.assertEqual(text.count("### 检索："), 2)
+
+    def test_no_hardcoded_search_endpoint_left(self):
+        source = Path(self.server.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("api.tavily.com", source)
+        self.assertNotIn('CFG["TAVILY_API_KEY"]', source)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class LlmFeatureTests(unittest.TestCase):
+    """features.llm 与 get_llm 同口径：自配 Key 缺 Base URL/模型 → 不可用。"""
+
+    def _features(self, user: dict, env_key: str = ""):
+        from routers import settings as settings_router
+
+        with (
+            patch.object(settings_router, "get_setting", lambda _u, k: user.get(k)),
+            patch.dict(os.environ, {"LLM_API_KEY": env_key}),
+            patch("services.image_factory.is_image_configured", return_value=False),
+            patch("services.search_factory.is_search_configured", return_value=False),
+            patch("services.tts_factory.is_tts_configured", return_value=False),
+        ):
+            return settings_router.get_features("alice")["llm"]
+
+    def test_platform_key_only(self):
+        self.assertTrue(self._features({}, env_key="p6n-x"))
+        self.assertFalse(self._features({}))
+
+    def test_user_key_needs_base_url_and_model(self):
+        self.assertFalse(self._features({"llm_api_key": "k"}, env_key="p6n-x"))
+        self.assertFalse(
+            self._features({"llm_api_key": "k", "llm_base_url": "https://u/v1"})
+        )
+        self.assertTrue(
+            self._features(
+                {"llm_api_key": "k", "llm_base_url": "https://u/v1", "llm_model": "m"}
+            )
+        )
+
+    def test_incomplete_user_llm_error_tells_how_to_fix(self):
+        from services import llm_factory
+
+        with patch.object(
+            llm_factory,
+            "_get_cfg",
+            lambda _u, k, d="": "k" if k == "llm_api_key" else "",
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                llm_factory.get_llm("alice")
+        self.assertIn("清除这个 Key", str(ctx.exception))

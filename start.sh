@@ -24,19 +24,49 @@ kill_port() {
   local pids
   pids="$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)"
   if [ -n "$pids" ]; then
-    log "检测到端口 $port 被占用，正在结束进程：$pids"
-    # 逐行处理，避免 pids 中带空格导致 kill 报错
-    printf '%s\n' "$pids" | xargs -r kill 2>/dev/null || true
+    log "检测到端口 $port 被占用，正在优雅结束进程：$pids"
+    while IFS= read -r pid; do
+      [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null || true
+    done <<<"$pids"
+    local waited=0
+    while [ "$waited" -lt 10 ]; do
+      if ! lsof -tiTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+        return 0
+      fi
+      sleep 0.5
+      waited=$((waited + 1))
+    done
+    pids="$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)"
+    if [ -n "$pids" ]; then
+      warn "端口 $port 进程未在 5s 内退出，执行强制结束：$pids"
+      while IFS= read -r pid; do
+        [ -n "$pid" ] && kill -KILL "$pid" 2>/dev/null || true
+      done <<<"$pids"
+    fi
+  fi
+}
+
+kill_pidfile() {
+  local pidfile="$1"
+  if [ -f "$pidfile" ]; then
+    local pid
+    pid="$(cat "$pidfile" 2>/dev/null || true)"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      kill -TERM "$pid" 2>/dev/null || true
+    fi
+    rm -f "$pidfile"
   fi
 }
 
 # 1. 结束旧进程
 log "清理旧的 edu-agent 前后端进程..."
+kill_pidfile "$LOG_DIR/backend.pid"
+kill_pidfile "$LOG_DIR/frontend.pid"
 kill_port "$BACKEND_PORT"
 kill_port "$FRONTEND_PORT"
 pkill -f "$BACKEND_DIR/main.py" 2>/dev/null || true
-pkill -f "$FRONTEND_DIR" 2>/dev/null || true
-sleep 1
+pkill -f "$FRONTEND_DIR/node_modules/.bin/vite" 2>/dev/null || true
+sleep 0.5
 
 # 2. 加载 conda 环境（python / npm 均来自 edu-agent）
 log "激活 conda 环境：$CONDA_ENV"
@@ -63,8 +93,9 @@ done
 log "启动后端服务..."
 (
   cd "$BACKEND_DIR"
+  printf '===== 后端启动 %s =====\n' "$(date '+%Y-%m-%d %H:%M:%S %z')" >"$LOG_DIR/backend.log"
   WESMARTFLOW_RELOAD="${WESMARTFLOW_RELOAD:-false}" \
-    nohup python main.py >"$LOG_DIR/backend.log" 2>&1 &
+    nohup python -u main.py >>"$LOG_DIR/backend.log" 2>&1 &
   echo $! >"$LOG_DIR/backend.pid"
 )
 

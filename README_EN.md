@@ -2,17 +2,18 @@
 
 # WeSmartFlow
 
-**An agent-native learning framework for questions, courses, interactive worlds, and long-term memory.**
+**An agent-native learning framework that turns abstract ideas into verifiable 2D/3D animations, 1-on-1 tutoring, and long-term memory.**
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?style=flat-square&logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
 
 WeSmartFlow is an open-source, agent-native adaptive learning framework.<br/>
-It understands learning goals, plans the next steps, supports practice, and records progress in a personal Knowledge Brain.
+Beyond 1-on-1 tutoring and structured courses, it renders **Python-verified, editable 2D/3D explainer videos** on demand and closes the loop with **SM-2 spaced-repetition quizzes and a personal Knowledge Brain**.
 
-[Try it online](http://wesmartflow.cn) · [Explore](#3-explore-a-world-designed-for-learning) · [Quick start](#-quick-start) · [Publish a course](#publish-your-course) · [中文](./README.md)
+[Try it online](http://wesmartflow.cn) · [2D/3D Video Learning × Code2Video](#code2video) · [Showcase Films](#films) · [Discover & Worlds](#3-discover-hub-featured-series-daily-hot--interactive-worlds) · [Quick Start](#-quick-start) · [中文](./README.md)
 
 **🎁 Sign up with GitHub or email to receive 5 million free credits; [star the project on GitHub](https://github.com/Tencent/WeSmartFlow) and verify your Star to claim another 5 million credits**
 
@@ -22,209 +23,179 @@ It understands learning goals, plans the next steps, supports practice, and reco
 
 ## 📮 Updates
 
-> Major WeSmartFlow updates are listed here in reverse chronological order.
+> Major WeSmartFlow milestones are listed here in reverse chronological order.
 
-### 2026.08.31 · Free access program
+### 2026.12 · Open 2D/3D Deterministic Video Learning, Full-App Theme Polish & SM-2 Quiz Loop
 
-Sign up with **GitHub or email** to receive **5 million free credits** for tutoring, immersive courses, the Knowledge Brain, and Explore. Star the [WeSmartFlow GitHub repository](https://github.com/Tencent/WeSmartFlow) and verify your Star through your linked GitHub account to claim **another 5 million credits**, for a total of **10 million credits**. Each user account and GitHub account can claim the Star reward only once.
+- **Personalized Video Learning is now open to every learner**: integrated into the Learning workspace with **15s inline micro-animations** inside chat, **Quick Explainers (45–65s)**, and **Long-Shot Explainers (100–120s, recommended)** tailored to your deduplicated learner profile, complete with per-shot revision, **shot-synced pause-and-ask AI tutor**, and checkpoint resume.
+- **Native 3D Engine + Python Sandbox Pre-Verification**: upgraded [`canvas_host.js`](./backend/services/explainer_video/lab/director/render/canvas_host.js) with depth-sorted right-handed 3D (`A.scene3d`, 2D→3D dimension lifting, `S.revolve`, `S.surface` singularity clamping) and 2D scalar-field heatmaps (`A.heatmap`), validated across 30 high-school and university STEM models. Quantitative topics run through **Stage 0 / 0.5 Python sandbox assertions** first to lock down exact coordinates and formulas, plus deterministic anti-overlap gates. See the refreshed 2D/3D [Showcase Films](#films) below.
+- **4-Space UI Slimming, Dark/Light Parity & UX Hardening**: streamlined navigation to **Learn / Discover / Knowledge Brain / Library**; **Discover** unifies **Featured Series** (LLM Tech Evolution, Math in AI, Daily Math Problem, Quant Green Book), **Daily Hot**, and **Interactive Worlds**. Upgraded the landing page with a live Daily Math video spotlight and 4-mode showcase, unified Dark & Light themes across user and admin views, rebuilt the 3D Knowledge Brain into volumetric star clusters, enabled inline video playback & type filters in Library, and polished bare-math Markdown rendering and compact quiz summaries in chat.
+- **SM-2 Adaptive Quiz Loop & Cross-User Security Hardening**: added mastery-adaptive difficulty, 0s background next-question pre-fetching, 5-question SM-2 Daily Review sprints, instant Mistake Notebook redo with auto-graduation, one-click "Ask AI Tutor about this question", learner-profile separation between *untested* vs *weak* concepts, and strict cross-user ownership isolation on `POST /api/backup/import`.
 
-Starting the following month, receive up to **1 million credits per month**, topping up your balance to **5 million credits**. No monthly top-up is added while your balance is at or above 5 million. How long your credits last depends on the selected model, learning frequency, and response length.
+### 2026.11 · Daily Course Explainer Videos & Explanatory Figures
 
-**How to claim it:** Sign up and sign in at [wesmartflow.cn](http://wesmartflow.cn) to receive your signup credits → [star the repository](https://github.com/Tencent/WeSmartFlow) → open the credits section in Settings and choose the option to link GitHub and claim, or verify and claim, to receive the extra reward.
+- Automated daily course video queue with admin production traces, full review packages, and checkpoint resume; programmatic plotting for mathematically accurate figures.
 
-### 2026.08 · Explore: learning beyond the chat window
+### 2026.08.31 · Free Access Program
 
-Explore has been redesigned around interactive learning worlds.
+Sign up with **GitHub or email** for **5 million free credits**; star [Tencent/WeSmartFlow](https://github.com/Tencent/WeSmartFlow) and verify in Settings for **another 5 million credits** (10M total), plus up to 1M monthly top-up to 5M balance.
 
-Start with English, science, mathematics, or history, then enter a world with its own characters, rules, and tasks. Courses can take the form of continuous stories, explorable maps, open-ended experiments, hands-on games, historical simulations, narration, or animation. [See the available experiences](#3-explore-a-world-designed-for-learning).
+---
+
+<a id="code2video"></a>
+
+## 🎬 2D/3D Video Learning × Editable Code2Video
+
+> **Beyond text replies, without black-box video hallucinations.** Every shot is readable, Python-verified, editable JavaScript/Canvas source code — powering both on-demand personalized learner videos and daily curated series.
+
+### How WeSmartFlow Differs from General LLMs & Generative Video
+
+General LLMs explain complex STEM topics in static text, while pixel-generation video models frequently hallucinate equations and geometry. WeSmartFlow verifies numerical and geometric truth in a **Python sandbox** first, writes deterministic 2D/3D Canvas code rendered frame by frame in Chromium, and enforces **layout/collision assertions + vision review** per shot.
+
+| Dimension | General Text LLM | Black-Box Generative Video | WeSmartFlow Code2Video |
+|---|---|---|---|
+| **Atomic Unit** | Text / static SVG | Uneditable pixel stream | **1 shot = 1 editable 2D/3D source file** |
+| **STEM Accuracy** | Easy to skip steps | Garbled formulas & geometry | **Python `assert` pre-verification as single source of truth** |
+| **Local Edits** | Regenerate reply | Regenerate entire clip | **Edit one shot's code and re-render only that shot** |
+| **Quality Gate** | None | Manual inspection | **Deterministic overlap/bounds assertions + vision review** |
+| **Learning Loop** | Chat & leave | Passive watching | **Profile-adapted script + pause-and-ask tutor + SM-2 quiz** |
+
+### Technical Pipeline
+
+![WeSmartFlow Code2Video workflow](assets/architecture/code2video-pipeline-en.jpg)
+
+| Stage | What it does | Key design |
+|---|---|---|
+| **Stage 0 / 0.5 Modeling** | Problem-solving derivation (`problem`) or Python STEM pre-verification (`concept`) | 3-tier routing (quantitative auto-verify / qualitative zero-overhead skip / semantic fallback for everyday physics) locking exact coordinates with `assert` |
+| **Scripting & Parallel Render** | Profile-aware script → parallel 2D/3D Canvas authoring → Chromium frames | Native depth-sorted 3D (`A.scene3d`), 2D→3D lifting, `A.heatmap`, modern Keynote/Linear typography |
+| **Programmatic & Vision Gates** | Layout/container assertions + multimodal keyframe review | Catches `card_overlap`, container overflow, and transition glitches; reworks only the flagged shot |
+| **Mastering & Interactive Loop** | TTS narration, harmonic score, WeSmartFlow intro/outro, bilingual subtitles | Live per-shot progress, draft shot revision & confirmation, checkpoint resume, and **pause-and-ask AI tutor** synced to any shot |
+
+> Implementation lives in [`backend/services/video_learning/`](./backend/services/video_learning/) and [`backend/services/explainer_video/lab/director/`](./backend/services/explainer_video/lab/director/).
+
+<a id="films"></a>
+
+### Showcase Films (Updated 2026.12)
+
+#### 1. Native 3D & 2D→3D Dimension-Lifting Flagships (~90–100s, Python-verified, bilingual subtitles — click cover to watch)
+
+<p align="center">
+  <a href="assets/videos/showcase/euler-helix-3d.mp4"><img src="assets/videos/showcase/euler-helix-3d.jpg" width="24%" alt="Euler Formula 3D Helix Lift" /></a>
+  <a href="assets/videos/showcase/gyro-precession-3d.mp4"><img src="assets/videos/showcase/gyro-precession-3d.jpg" width="24%" alt="Rigid Body Gyroscopic Precession 3D" /></a>
+  <a href="assets/videos/showcase/dipole-potential-3d.mp4"><img src="assets/videos/showcase/dipole-potential-3d.jpg" width="24%" alt="Electric Dipole 3D Potential Funnel" /></a>
+  <a href="assets/videos/showcase/minkowski-lightcone-3d.mp4"><img src="assets/videos/showcase/minkowski-lightcone-3d.jpg" width="24%" alt="Minkowski Spacetime 3D Light Cone" /></a>
+</p>
+<p align="center"><sub>Euler 3D Helix Lift · Gyroscopic Precession Cone · Electric Dipole 3D Potential · Minkowski 3D Light Cone</sub></p>
+
+#### 2. Frontier LLM Technical Reports, Quant Puzzles & Classic 2D Math (~70–100s — click cover to watch)
+
+<p align="center">
+  <a href="assets/videos/showcase/deepseek-v3-mla.mp4"><img src="assets/videos/showcase/deepseek-v3-mla.jpg" width="24%" alt="DeepSeek-V3 Multi-Head Latent Attention (MLA)" /></a>
+  <a href="assets/videos/showcase/deepseek-r1-grpo.mp4"><img src="assets/videos/showcase/deepseek-r1-grpo.jpg" width="24%" alt="DeepSeek-R1 GRPO Reinforcement Learning" /></a>
+  <a href="assets/videos/showcase/secretary-problem-37.mp4"><img src="assets/videos/showcase/secretary-problem-37.jpg" width="24%" alt="Secretary Problem 37% Optimal Stopping" /></a>
+  <a href="assets/videos/showcase/eigen-det-2d.mp4"><img src="assets/videos/showcase/eigen-det-2d.jpg" width="24%" alt="Linear Transformations, Determinants & Eigenvectors" /></a>
+</p>
+<p align="center"><sub>DeepSeek-V3 MLA · DeepSeek-R1 GRPO · Secretary Problem 37% Rule · Linear Transformations & Determinants</sub></p>
+
+> All showcase MP4s and covers live in [`assets/videos/showcase/`](./assets/videos/showcase/) (tracked via Git LFS; run `git lfs pull` after cloning).
+
+---
 
 ## 🌱 Why WeSmartFlow
 
-Learning rarely moves in a straight line.
+When answers are cheap, what remains scarce is **low cognitive friction (seeing why immediately)** and **durable mastery (testing, remembering, and connecting)**.
 
-People get curious, get stuck, try again, forget, and sometimes understand everything in a single moment. A useful learning companion should know what is already clear, what still feels uncertain, what to do next, and when an idea is worth revisiting.
+WeSmartFlow organizes learning into four clean spaces:
 
-WeSmartFlow supports that process in five ways:
+- **Learn (`/chat`)**: 1-on-1 AI tutor with on-demand HTML knowledge cards, EduViz interactive simulations, 15s inline micro-animations, personalized video learning, and immersive multi-agent courses.
+- **Discover (`/discover`)**: a living visual content ecosystem featuring **Featured Series**, **Daily Hot**, and **Interactive Worlds**.
+- **Knowledge Brain (`/graph`)**: a 3D personal knowledge graph separating *untested* from *weak* concepts, paired with SM-2 quizzes and a Mistake Notebook.
+- **Library (`/documents`)**: unified archive of all your cards, visualizations, PDF decks, and generated videos.
 
-- **Understand the goal:** keep track of what the learner wants to achieve and where they are now
-- **Support practice:** use explanations, follow-up questions, cards, visualizations, and quizzes
-- **Remember progress:** save concepts, connections, and mastery changes in a personal Knowledge Brain
-- **Adapt the path:** decide when to go deeper, change the explanation, or schedule a review
-- **Create context:** place knowledge inside stories, experiments, and meaningful tasks
+---
 
 ## 🎒 Ways to Learn
 
-### 1. Open tutoring: start with a question
+### 1. Open Tutoring & Personalized Video Learning
 
-Begin with any question. The Agent can create a knowledge card, an interactive demonstration, or a short quiz when useful, then record the new understanding in the Knowledge Brain.
-
-<p align="center">
-  <img src="assets/learn.png" width="28%" alt="Choose a learning mode" />
-  <img src="assets/card.png" width="28%" alt="AI-generated knowledge card" />
-  <img src="assets/viz.png" width="28%" alt="AI-generated interactive visualization" />
-</p>
-
-### 2. Immersive courses: study a topic from beginning to end
-
-Enter a topic and a group of Agents will research it, plan the chapters, and prepare slides, illustrations, narration, and exercises. Follow the outline at your own pace and pause to ask questions whenever you need.
+Start with any question. The tutor adapts to your profile and Knowledge Brain, generating **HTML cards**, **EduViz interactive widgets**, **15s micro-animations**, or **full multi-shot explainer videos** where you can pause any shot and ask follow-up questions.
 
 <p align="center">
-  <img src="assets/大纲.png" width="28%" alt="Immersive course outline" />
-  <img src="assets/课件.png" width="28%" alt="Immersive course slides" />
-  <img src="assets/交互式可视化.png" width="28%" alt="Interactive visualization inside a course" />
+  <img src="assets/screenshots/learn-home.webp" width="48%" alt="4-space navigation and learning entry" />
+  <img src="assets/screenshots/tutor-card.webp" width="48%" alt="AI tutor knowledge card and chat review" />
+</p>
+<p align="center">
+  <img src="assets/screenshots/tutor-viz.webp" width="48%" alt="EduViz interactive visualization" />
+  <img src="assets/screenshots/video-learning.webp" width="48%" alt="Personalized 2D/3D video learning workbench" />
 </p>
 
-### 3. Explore: a world designed for learning
+### 2. Immersive Courses
 
-Choose a subject in Explore and learn through character conversations, world exploration, open experiments, hands-on games, or historical simulations. Every course can define its own visuals, audio, characters, map, and progression rules. Course creators shape how the world works; WeSmartFlow helps people discover and launch it, with shared Agent and backend capabilities available when needed.
-
-#### Available experiences
-
-| Experience | How it works |
-|------------|--------------|
-| **Magic English Town** | Speak English with Agent characters while finding clues, making friends, and creating stories |
-| **Math Garden** | Build with blocks, inspect orthographic views, and solve expression-cannon challenges |
-| **BingeMate** | Learn expressions, cultural references, connected speech, and reductions through real TV scenes |
-| **Chemistry Lab** | Combine materials and reaction conditions freely, then ask the Agent to evaluate and explain the result |
-| **Realm of Knowledge** | Return to moments in the history of science, meet scientists, and recreate classic experiments |
-| **Generated Worlds · History** | Turn a historical period into a living world of debate, inquiry, evidence, and counterfactuals |
-
-These six experiences are a starting point. Teachers, developers, and course creators are welcome to publish their own work, keep their design and technology choices, and develop ideas together with the community.
-
-#### Example: Magic English Town
-
-**Magic English Town** is designed for learners aged 8–16. Learners can use voice or keyboard to speak with characters while looking for a missing puppy or preparing a moonlight festival. The Agent interprets learner input and writes character responses, while a local state machine manages locations, tasks, rewards, and completion rules.
-
-### 4. Knowledge Brain: see your understanding take shape
-
-Every learning session leaves a useful trace. The Knowledge Brain turns what you learn into growing knowledge particles and records relationships between concepts, current mastery, and the next review date, giving learners a clear view of their progress.
+Enter any topic and multiple agents collaborate on research, syllabus design, slides, programmatic figures, narration, 3-tier exercises, and optional Beamer PDF handouts.
 
 <p align="center">
-  <img src="assets/知识大脑.webp" width="60%" alt="Personal Knowledge Brain and concept mastery details" />
+  <img src="assets/screenshots/immersive-outline.webp" width="48%" alt="Immersive course syllabus and learning plan" />
+  <img src="assets/screenshots/immersive-course.webp" width="48%" alt="Immersive course proof slides and AI tutor Q&A" />
 </p>
 
-## 🧠 Core Capabilities
+<a id="3-discover-hub-featured-series-daily-hot--interactive-worlds"></a>
 
-### ReAct Agent for personalized tutoring
+### 3. Discover Hub: Featured Series, Daily Hot & Interactive Worlds
 
-The tutoring Agent calls focused educational tools during a conversation, with each tool handling a specific task:
-
-| Capability | What it does |
-|------------|--------------|
-| Knowledge node creation and updates | Identifies new concepts and maintains descriptions, tags, and relationships |
-| Mastery updates | Adjusts mastery for the relevant knowledge node based on learning performance |
-| HTML knowledge cards | Organizes key ideas into clear, reusable learning cards |
-| EduViz interactive visualization | Explains abstract ideas through animation, parameters, and manipulable objects |
-| Instant quizzes | Creates multiple-choice, fill-in-the-blank, true/false, and open-ended questions with feedback |
-| Graph search | Retrieves previously learned material and connects it to the current topic |
-| Multi-source search | Uses Tavily, arXiv, and DuckDuckGo to gather supporting material |
-| Voice explanation | Generates audio explanations in supported environments |
-
-### Graph Memory — personal Knowledge Brain
-
-- **Mastery tracking:** `mastery_level` records changes in mastery for each knowledge node
-- **Four relationship types:** prerequisite / related / extends / contrasts
-- **Spaced repetition:** SM-2 parameters schedule future reviews
-- **Shared across experiences:** open tutoring and immersive courses use the same personal graph
-- **Learner profile memory:** long-term interaction builds a record of preferences and background
-
-### Multi-Agent course generation
-
-```text
-A learning topic
-  │
-  ├── Planning Agent      ── defines chapters and the learning path
-  ├── Research Agent      ── gathers and organizes sources
-  ├── Writing Agent       ── prepares chapter slides
-  ├── Illustration Agent  ── creates supporting images
-  ├── Voice Agent         ── generates narrated explanations
-  └── Quiz Agent          ── prepares exercises and feedback
-  │
-  └── PDF + audio + exercises + Knowledge Brain nodes
-```
-
-### HTML knowledge cards and EduViz
-
-Use **HTML cards** for a focused explanation: a formula, a comparison, worked steps, or an illustration. Use **EduViz** when changing a parameter, stepping through an algorithm, or observing motion helps explain the concept.
-
-Both tools stream their generation progress in tutoring conversations and register successful results as documents, optionally linked to knowledge nodes. HTML cards use shared layout components; EduViz generates JavaScript against the SDK, checks it, and requests targeted repairs when needed. Browser checks help catch runtime problems, while a model reviews core correctness; passing these checks does not certify visual or teaching quality.
-
-Implementation, dependencies, validation rules and troubleshooting are covered in the [backend guide](./backend/README_EN.md#content-generation-tools).
-
-### WeClaw WeChat Assistant Integration
-
-> Bring the learning assistant into WeChat — study anytime, anywhere.
-
-edu-agent can act as a message channel that plugs into **WeClaw (WeChat clawbridge)**, so conversations in WeChat are answered directly by your AI learning assistant:
-
-- **QR-code binding** — Bind your WeChat bot to your account by scanning a QR code on the "WeChat Assistant" page (each user binds their own bot)
-- **Multi-tenant long polling** — One async httpx long-polling coroutine per bot (≈ one idle long connection instead of a thread), scheduled by a ChannelManager; a single machine can host many online bots
-- **Shared reasoning brain** — WeChat messages go straight through `TutorService`, sharing the same ReAct tutoring capabilities, Knowledge Brain, and user profile as the web app
-- **Cards as images** — HTML knowledge cards / interactive visualizations / quiz cards are rendered into images via a headless browser (Playwright) and sent as pictures, with a link back to the web app for interaction
-
-## 🛠️ For Developers
-
-WeSmartFlow is also a reusable engineering framework for educational Agents. General Agent capabilities, education services, the web application, and standalone learning experiences live in separate layers:
+- **Featured Series**: continuously updated visual courses on **LLM Tech Evolution** (DeepSeek, Qwen, Llama, Gemini technical reports), **Math in AI**, **Daily Math Problem** (featured live on the landing page), and **Quant Green Book Puzzles**.
+- **Daily Hot**: automated hot-topic curation, card generation, and guarded video publishing.
+- **Interactive Worlds**: 6 playable learning worlds built with independent frontends (`examples/`): **Magic English Town**, **Dive into Math Garden**, **BingeMate**, **Chemistry Lab**, **Live Science**, and **Living History**.
 
 <p align="center">
-  <img src="assets/architecture/sketch-en.svg" width="70%" alt="WeSmartFlow architecture: learning interfaces, education services, agent_core, separate personal learning memory and shared knowledge graph, storage, and model and tool integrations" />
+  <img src="assets/screenshots/discover-featured.webp" width="72%" alt="Discover Hub Featured Series overview" />
 </p>
 
-| Layer | Path | What belongs here |
-|-------|------|-------------------|
-| Agent core | [`backend/agent_core/`](./backend/agent_core/) | ReAct, DAG workflows, tools and MCP, skills, context assembly, session memory, and runtime budgets |
-| Backend services | [`backend/`](./backend/) | FastAPI routes, educational Agents, the knowledge graph, and immersive course workflows |
-| Frontend application | [`frontend/`](./frontend/) | Tutoring, courses, graph, quizzes, and the Explore portal |
-| Explore experiences | [`examples/`](./examples/) | Standalone learning worlds built with any suitable frontend technology |
-| WeChat interfaces | [`miniprogram/`](./miniprogram/) · [`backend/channels/`](./backend/channels/) | Native mini program and WeClaw messaging, reusing backend learning services |
-| Shared knowledge graph | [`backend/kg/`](./backend/kg/) | Graph RAG, observations, and proposal review through `kg_facade`, separate from personal learning state |
+### 4. Knowledge Brain & SM-2 Quiz Loop
 
-### Connect a new learning world to Explore
+**Watching is an experience; passing retrieval over time is mastery.** Track concept relationships (`prerequisite / related / extends / contrasts`), practice with **mastery-adaptive difficulty**, **0s pre-fetched next questions**, **5-question SM-2 Daily Review**, **Mistake Notebook** auto-graduation, and one-click **Ask AI Tutor**.
 
-Explore experiences remain loosely coupled from the portal. A course can be built independently with Vue, React, Svelte, Canvas, Three.js, or plain HTML. It can be a complete course, a small experiment, an interactive story, or a new teaching format.
+<p align="center">
+  <img src="assets/知识大脑.webp" width="60%" alt="Personal Knowledge Brain" />
+</p>
 
-The portal and an experience share three stable contracts:
+---
 
-```text
-Content contract: examples/explore-catalog.json
-Build contract:   build:wesmartflow + environment variables
-Service contract: same-origin static path + optional relative /api paths
-```
+## 🛠️ Architecture & Extensibility
 
-Adding an experience usually takes four steps:
+<p align="center">
+  <img src="assets/architecture/sketch-en.svg" width="70%" alt="WeSmartFlow Architecture" />
+</p>
 
-1. Create a standalone application under `examples/`.
-2. Provide a `build:wesmartflow` script.
-3. Register its category, entry point, and presentation content in `examples/explore-catalog.json`.
-4. Validate the catalog and run the integrated build.
+| Layer | Path | Scope |
+|---|---|---|
+| Agent Core | [`backend/agent_core/`](./backend/agent_core/) | ReAct, DAG workflows, tools & MCP, skills, context assembly, budgets |
+| Backend Services | [`backend/services/`](./backend/services/) | Tutoring, courses, Knowledge Brain, SM-2 quizzes, daily series, 2D/3D video engine |
+| Frontend | [`frontend/`](./frontend/) | Vue 3 + Vite (Chat, Video Learning, Discover, 3D Brain, Quiz, Admin) |
+| Interactive Worlds | [`examples/`](./examples/) | Loosely coupled apps (Vue/React/Canvas/Three.js) integrated via `explore-catalog.json` |
+| WeChat Ecosystem | [`miniprogram/`](./miniprogram/) · [`backend/channels/`](./backend/channels/) | WeChat Mini Program + WeClaw long-polling bridge with Playwright card rendering |
+| Shared KG | [`backend/kg/`](./backend/kg/) | Embedded `sqlite-vec` Graph RAG isolated from personal mastery state |
 
-```bash
-cd frontend
-npm run validate:examples
-npm run build:examples -- --only your-topic-id
-```
+---
 
-See the [Explore experience development guide](./examples/README.md) for the full schema, path, and build conventions.
+## 🚀 Quick Start (Zero-Pitfall Setup Guide)
 
-### Publish your course
+> **Strongly recommended:** use the provided Conda environment and run all setup/runtime commands inside `conda activate edu-agent`. It bundles **Python 3.10 + Node.js 25 + GPL `ffmpeg/ffprobe` (`libx264`) + all backend Python dependencies**, preventing system Node version or codec mismatches.
 
-Explore is open to anyone who cares about making a thoughtful course.
+### Requirements Overview
 
-There is no prescribed subject, age group, visual style, or interaction pattern. Extend an existing world or bring a completely new one. When it is ready, register the course in `explore-catalog.json` and open a Pull Request. We will review the build, entry point, basic usability, and learning experience before adding it to Explore.
+| Dependency | Required | Purpose | Recommended Install |
+|---|---|---|---|
+| **Git LFS** | Yes | Fetch MP4 showcase videos and PNG assets | `brew install git-lfs` / `apt install git-lfs` |
+| **Python 3.10+** & `backend/requirements.txt` | Yes | Backend, agents, Python STEM verification (`numpy`/`scipy`/`mpmath`/`sqlite-vec`) | `conda env create -f environment.yml` |
+| **Node.js 24+** | Yes | Frontend build, EduViz ESLint, video AST source check | Bundled in Conda env (Node 25) |
+| **`frontend/node_modules` (incl. devDeps)** | Yes | Backend invokes `acorn` and `eslint` directly — **install on the backend host even if the frontend is built elsewhere** | `npm --prefix frontend ci --include=dev` |
+| **Playwright Chromium** | Yes | 2D/3D video rendering, card screenshots, EduViz validation | `python -m playwright install chromium` (add `--with-deps` on Linux) |
+| **`ffmpeg` & `ffprobe` (`libx264`)** | Yes (video) | Video encoding, audio mixing, export verification | Bundled in Conda env |
+| **CJK Fonts (Noto CJK)** | Yes (Linux) | Chinese text in video frames & screenshots (bundled on macOS) | `sudo apt install -y fonts-noto-cjk fonts-noto-cjk-extra && fc-cache -f` |
+| **Docker** | Recommended (public) | OS-level container sandbox for user-facing video rendering | `EXPLAINER_SANDBOX_MODE=docker` |
+| **XeLaTeX + `latexmk` + SimplePlus Beamer** | Optional | Immersive PDF slide export only | See optional setup below |
 
-Author attribution appears with the course. Course creators keep their code structure, design language, and preferred process for future updates.
-
-## 🚀 Quick Start
-
-### Requirements
-
-The repository's Conda environment is the recommended setup. It installs Python, Node.js, and the backend dependencies.
-
-Generating immersive PDF courseware also requires XeLaTeX, `latexmk`, and the [SimplePlus Beamer Theme](https://github.com/pm25/SimplePlus-BeamerTheme).
-
-### 1. Clone the repository
-
-Install Git and Git LFS first. The repository tracks PNG and MP4 assets through [Git LFS rules](./.gitattributes); `git lfs pull` retrieves their full contents.
+### Step 1: Clone with Git LFS
 
 ```bash
 git lfs install
@@ -233,39 +204,60 @@ cd WeSmartFlow
 git lfs pull
 ```
 
-### 2. Install dependencies
+### Step 2: Create Environment & Install Dependencies
 
 ```bash
+# 1) Create and activate Conda env (Python 3.10 + Node 25 + ffmpeg/ffprobe + Python packages)
 conda env create -f environment.yml
-conda activate agent
+conda activate edu-agent
 
-npm --prefix frontend install --include=dev
+# Verify Python, Node 24+, ffmpeg and ffprobe resolve from the active environment
+which python node ffmpeg ffprobe
+node --version
 
-# Required for EduViz browser checks and WeClaw card screenshots
+# 2) Install frontend dependencies INCLUDING devDependencies (backend requires acorn & eslint)
+(cd frontend && npm ci --include=dev)
+
+# 3) Install Playwright Chromium
+# macOS:
 python -m playwright install chromium
+# Ubuntu / Debian Linux (also install system graphics libs & CJK fonts):
+# python -m playwright install --with-deps chromium
+# sudo apt install -y fonts-noto-cjk fonts-noto-cjk-extra && fc-cache -f
 
-# Two Explore experiences currently use Vite and need their own install once
-npm --prefix examples/Magic_English_Town install
-npm --prefix examples/chemastry_lab install
+# 4) Install dependencies for the 6 interactive worlds
+for manifest in examples/*/package-lock.json; do
+  (cd "$(dirname "$manifest")" && npm ci --include=dev) || exit 1
+done
 ```
 
-For a setup without Conda, install Python 3.10+, Node.js 24+ (the Conda environment currently uses Node.js 25), and the packages in `backend/requirements.txt`.
+### Step 3: Configure Root `.env`
 
-### 3. Configure the model and sign-in method
+> **Note:** Place `.env` in the **repository root** (next to `start.sh`), not inside `backend/`.
 
 ```bash
 cp backend/.env.example .env
 ```
 
-Edit `.env` in the repository root. The learning Agent needs at least:
+Fill in at least the 4 required groups in `.env`:
 
 ```bash
-LLM_API_KEY="your-api-key"
+# 1) Primary LLM (any OpenAI-compatible API: OpenAI, DeepSeek, Qwen, etc.)
+LLM_API_KEY="sk-your-api-key"
 LLM_BASE_URL="https://your-openai-compatible-endpoint/v1"
 LLM_MODEL="your-model"
+
+# 2) JWT secret (must be >= 32 random characters)
+# Generate with: python -c "import secrets; print(secrets.token_urlsafe(48))"
+JWT_SECRET="replace-with-a-random-string-at-least-32-chars"
+
+# 3) Admin console password
+ADMIN_PASSWORD="your-strong-admin-password"
+
+# 4) At least one login provider (GitHub OAuth, SMTP email, or WeChat Mini Program)
 ```
 
-OpenAI, DeepSeek, Qwen, and other OpenAI-compatible endpoints can be used. Configure at least one sign-in method: GitHub OAuth, email via SMTP, or WeChat Mini Program. Search, image generation, and voice features can be enabled as needed. See [`backend/.env.example`](./backend/.env.example) and the [backend documentation](./backend/README_EN.md) for all available settings.
+For **Video Learning / Daily Videos**, also configure a vision-capable model (`EXPLAINER_AGENT_MODEL`, `EXPLAINER_SHOT_MODEL`, `EXPLAINER_VISION_MODEL`) and TTS (DashScope `DASHSCOPE_API_KEY` or OpenAI-compatible `TTS_API_KEY` / `TTS_BASE_URL` / `TTS_MODEL`). See [`backend/.env.example`](./backend/.env.example).
 
 Security defaults:
 
@@ -273,140 +265,82 @@ Security defaults:
 - The backend listens on `127.0.0.1` by default. Set `BACKEND_HOST=0.0.0.0` explicitly behind a reverse proxy/firewall when external access is required.
 - The admin console requires explicit `ADMIN_USERNAME` / `ADMIN_PASSWORD`; all `/api/admin` routes return 503 when unset.
 
-### 4. Start the backend and frontend
+### Step 4: Run the Preflight Dependency Check
+
+From the repository root inside `edu-agent`:
 
 ```bash
-# Terminal 1: backend on port 8080
-cd backend
-python main.py
+python backend/scripts/check_deps.py
+```
+
+This makes zero paid API calls and verifies Python packages, Node 24+, real `ffmpeg + ffprobe` MP4 encoding, headless Chromium launch, CJK fonts, `acorn`/`eslint`, and `.env` keys. Proceed once all required checks pass.
+
+### Step 5: Launch Backend & Frontend
+
+**Option A: One-click script (macOS / Linux)**
+
+```bash
+./start.sh
+```
+
+**Option B: Two terminals**
+
+```bash
+# Terminal 1: Backend (port 8080; set WESMARTFLOW_RELOAD=true for dev auto-reload)
+conda activate edu-agent
+cd backend && python main.py
 ```
 
 ```bash
-# Terminal 2: frontend on port 5173
-cd frontend
-npm run dev
+# Terminal 2: Frontend (port 5173; proxies /api to 8080)
+conda activate edu-agent
+cd frontend && npm run dev
 ```
 
-Open `http://localhost:5173`. The backend health endpoint is `http://localhost:8080/health`, and Explore is available at `http://localhost:5173/#/explore`.
+Open **`http://localhost:5173`** (Discover Hub: `http://localhost:5173/#/discover`, health check: `http://localhost:8080/health`).
 
-> `npm run dev` first builds the local experiences registered in `explore-catalog.json`. The Explore page components stay unchanged when a new experience is added.
+### Common Setup Troubleshooting
 
-### Enable WeClaw WeChat Assistant (optional)
+| Issue | Fix |
+|---|---|
+| `check_deps.py` flags `Node.js v18/v20/v22` | Activate `conda activate edu-agent` first so Node 25 takes precedence over system Node |
+| Missing `acorn` or `eslint` during video/EduViz check | Run `npm --prefix frontend ci --include=dev` |
+| Chinese renders as boxes `□□□` on Linux | Run `sudo apt install -y fonts-noto-cjk fonts-noto-cjk-extra && fc-cache -f` |
+| `ffmpeg` / `ffprobe` missing or no `libx264` | Use the Conda env (includes GPL ffmpeg) or set `FFMPEG_BIN` / `FFPROBE_BIN` in `.env` |
+| Cloned `.mp4` showcase files are tiny pointer files | Run `git lfs install && git lfs pull` |
 
-To plug the learning assistant into WeChat, a few extra steps are needed:
+---
 
-**1. Ensure Chromium is installed in the backend Python environment**
+### Optional Capabilities
 
-```bash
-python -m playwright install chromium
-```
+- **WeClaw WeChat Assistant**: set `WECLAW_ENABLED=true` and `PUBLIC_BASE_URL=https://your-domain` in `.env`, restart the backend, and bind via QR code under Settings → WeChat Assistant.
+- **Daily Hot & Featured Series Automation**: configure `HOTBOARD_BASE_URL` for Daily Hot (`GET /api/items`, see [`backend/services/daily_courses/hotboard.py`](./backend/services/daily_courses/hotboard.py)); Featured Series run standalone. Current parallel video generation takes **~30–90s for a 15s micro-animation**, **~2–5 min for a Quick Explainer (45–65s)**, and **~4–7 min for a Long-Shot Explainer (100–120s)**.
+- **Immersive PDF Slides**: install XeLaTeX + `latexmk` and clone `SimplePlus-BeamerTheme` to `backend/SimplePlus-BeamerTheme`.
 
-**2. Configure environment variables** (repository-root `.env`)
+---
 
-```bash
-WECLAW_ENABLED=true                    # enable the WeClaw channel
-PUBLIC_BASE_URL=https://your-domain    # public base URL for card/slide links
-# WECLAW_RENDER_CARDS=true             # render cards as images (on by default)
-```
-
-**3. Bind via QR code**
-
-After restarting the backend, log into the web app and open the **"WeChat Assistant"** page → click "Start Binding" → scan the QR code with WeChat. Once bound, messages received by that WeChat bot are answered by your AI learning assistant.
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `WECLAW_ENABLED` | Enable the WeClaw channel | `false` |
-| `PUBLIC_BASE_URL` | Public base URL (card/slide links) | empty |
-| `WECLAW_RENDER_CARDS` | Render cards as images | `true` |
-| `WECLAW_RENDER_WIDTH` | Screenshot viewport width (px) | `480` |
-
-> Note: HTML cards / visualizations / quizzes are rendered as images with a link back to the web app for interaction; PDF slides are sent as links.
-
-### Enable immersive PDF courseware (optional)
+## 🧪 Verification & Tests
 
 ```bash
-# macOS
-brew install --cask mactex-no-gui
-
-# Ubuntu / Debian
-sudo apt install texlive-xetex texlive-latex-extra texlive-fonts-extra \
-                 texlive-lang-chinese latexmk
-
-git clone https://github.com/pm25/SimplePlus-BeamerTheme.git backend/SimplePlus-BeamerTheme
-```
-
-## Developer documentation and checks
-
-| Guide | Contents |
-| --- | --- |
-| [Backend](./backend/README_EN.md) | Setup, API contracts, content generation, validation and troubleshooting |
-| [Frontend](./frontend/README_EN.md) | Build commands, routes, streaming UI and iframe rendering |
-| [Agent core](./backend/agent_core/README_EN.md) | ReAct, tool registration, contexts and runtime budgets |
-| [Explore](./examples/README.md) | Catalog, independent applications and integration builds |
-
-Run these commands from the repository root, using the installed Python and Node environments:
-
-```bash
-# Install test-only dependencies
 python -m pip install pytest
-# Fixed fixtures; no paid model calls
-python -m pytest backend/tests/test_html_card.py backend/tests/test_viz_quality.py backend/tests/test_viz_streaming.py -q
-# Requires Chromium; exercises actual rendering and interaction
-RUN_VIZ_BROWSER_TESTS=1 python -m pytest backend/tests/test_viz_runtime.py -q
-# Validate the Explore catalog
+
+# Backend core, video learning & backup security tests (no paid API calls)
+python -m pytest \
+  backend/tests/test_video_learning.py \
+  backend/tests/test_quick_film.py \
+  backend/tests/test_micro_video.py \
+  backend/tests/test_profile_dirty_state.py \
+  backend/tests/test_backup_security.py \
+  backend/tests/test_html_card.py \
+  backend/tests/test_viz_quality.py -q
+
+# Frontend catalog validation & unit tests
 npm --prefix frontend run validate:examples
+node --test frontend/tests/*.test.mjs
 ```
 
-Keep the frontend SDK source and development dependencies available to the backend: EduViz uses both the SDK and ESLint during generation. See the [backend guide](./backend/README_EN.md#troubleshooting) for missing-browser, lint and rendering failures.
-
-## 🧩 Project Structure
-
-```text
-WeSmartFlow/
-├── backend/
-│   ├── agent_core/          # General-purpose Agent core
-│   ├── agents/              # Educational Agents, tools, and prompts
-│   ├── services/            # Tutoring, courses, and knowledge graph services
-│   ├── channels/            # WeClaw WeChat channel (QR login / long polling / card rendering)
-│   ├── routers/             # FastAPI routes and Explore API adapters
-│   ├── repositories/        # Data access layer
-│   ├── models/              # Data models
-│   └── main.py              # Backend entry point
-├── frontend/
-│   ├── src/views/           # Chat / Immersive / Graph / Quiz / Explore
-│   ├── src/components/      # Cards, quizzes, EduViz, and shared components
-│   └── public/              # Built Explore experience assets
-├── examples/
-│   ├── explore-catalog.json # Explore content and build catalog
-│   ├── build.mjs            # Integrated build orchestrator
-│   └── */                   # Independent interactive learning experiences
-├── environment.yml
-└── README.md
-```
-
-## 🔧 Technical Design and Engineering Direction
-
-WeSmartFlow favors technologies that are easy to understand and replace. Shared capabilities live in `agent_core`, education-specific work stays in the service layer, and Explore courses build independently. Models, search, image generation, and messaging channels connect through explicit interfaces.
-
-| Layer | Technologies |
-|-------|--------------|
-| Frontend | Vue 3 · Vue Router · Vite · Three.js · KaTeX · pdf.js |
-| Backend | FastAPI · SQLite (WAL) · sqlite-vec · Pydantic · Uvicorn |
-| Agent | Custom `agent_core` · ReAct · DAG workflows · Tool Use · Agent-as-Tool · MCP |
-| Models | OpenAI-compatible protocol with support for different models and gateways |
-| Content | HTML knowledge cards · EduViz · XeLaTeX / Beamer · TTS |
-| Message Channel | WeClaw WeChat integration (clawbridge long polling · async httpx coroutine pool · Playwright card rendering) |
-| Search | Tavily · arXiv · DuckDuckGo |
-| Authentication | GitHub OAuth · Email verification · WeChat Mini Program · JWT |
-
-Engineering work follows three directions: educational-task evaluation, Reflection, and execution tracing for more reliable results; a broader MCP tool ecosystem, multi-model routing, parallel Agents, and layered memory for greater flexibility; and PostgreSQL, object storage, vector retrieval, and containerized deployment for durable production services. New capabilities follow the existing layer boundaries and move into the main architecture as they mature.
-
-## 🤝 Build with Us
-
-WeSmartFlow is growing, and we would especially love to see courses from the community: an interactive story, a science experiment, a mathematics garden, or a learning format we have not encountered yet can become the next entry in Explore.
-
-Issues and Pull Requests are also welcome for Agent improvements, new tool integrations, and feedback from real use. If you plan to publish an Explore course, start with the [Explore experience development guide](./examples/README.md); it explains how to keep an experience independent while connecting it cleanly to WeSmartFlow.
+---
 
 ## 📄 License
 
-This project is released under the [MIT License](./LICENSE).
+Released under the [MIT License](./LICENSE).

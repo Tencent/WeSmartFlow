@@ -63,6 +63,16 @@ dashscope==1.27.1
 # 安装后还需下载浏览器内核：playwright install chromium
 playwright==1.61.0
 
+# --- 科普短视频（services/explainer_video）---
+# 自带静态 ffmpeg 二进制（macOS / Linux），系统已装 ffmpeg 时优先用系统的
+imageio-ffmpeg==0.6.0
+
+# 关键机制镜头实验：数值曲线与事件音效
+mpmath==1.3.0
+numpy>=1.24,<3
+# 配乐响度检查（lab/director/sound/checks.py，每部片都会用到）
+scipy>=1.11,<2
+
 # --- 可选依赖（缺失时相关功能自动跳过，不影响启动）---
 # MCP 协议工具接入 —— agent_core/tool/mcp.py
 #   当前在 agent_core/tool/__init__.py 中处于停用状态，启用前需先安装

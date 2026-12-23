@@ -3,166 +3,11 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">设置</h1>
-        <p class="page-subtitle">配置 AI 模型和 API 参数</p>
+        <p class="page-subtitle">
+          统一管理账户额度、模型与服务接口、微信助手连接及数据备份。填写自己的
+          API 后点「测试并保存」，测试通过才会生效；留空则使用平台默认服务。
+        </p>
       </div>
-      <button class="btn btn-primary" :disabled="saving" @click="saveAll">
-        <svg
-          v-if="!saveSuccess"
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path
-            d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"
-          />
-          <polyline points="17 21 17 13 7 13 7 21" />
-          <polyline points="7 3 7 8 15 8" />
-        </svg>
-        {{ saveSuccess ? "✓ 已保存" : saving ? "保存中..." : "保存设置" }}
-      </button>
-    </div>
-
-    <!-- 功能可用性（issue #62/#103） -->
-    <div v-if="features" class="features-status card">
-      <span class="fs-title">功能状态</span>
-      <span
-        v-for="(ok, name) in features"
-        :key="name"
-        class="fs-chip"
-        :class="ok ? 'ok' : 'off'"
-      >
-        {{ featureLabels[name] || name }}{{ ok ? " ✓" : " 未配置" }}
-      </span>
-    </div>
-
-    <!-- 用量概览 -->
-    <div v-if="quotaLoaded" class="quota-overview card">
-      <div class="quota-header">
-        <span class="quota-title">我的积分</span>
-        <span class="wallet-badge">跨月保留</span>
-      </div>
-      <div class="wallet-balance-row">
-        <div>
-          <strong class="wallet-number">{{
-            formatCredits(wallet.remaining)
-          }}</strong
-          ><span class="wallet-unit">可用积分</span>
-        </div>
-        <span class="quota-hint"
-          >本月已用 {{ formatCredits(wallet.used) }}</span
-        >
-      </div>
-      <div
-        class="wallet-progress"
-        role="progressbar"
-        aria-label="可用积分"
-        :aria-valuenow="Math.max(0, wallet.remaining || 0)"
-        :aria-valuemax="walletCapacity"
-        :aria-valuemin="0"
-        :aria-valuetext="`${formatCredits(wallet.remaining)} 积分可用`"
-      >
-        <div
-          class="wallet-progress-fill"
-          :class="{ 'is-low': walletPercent < 20 }"
-          :style="{ width: walletPercent + '%' }"
-        />
-      </div>
-      <div class="wallet-scale">
-        <span>0</span><span>{{ formatCredits(walletCapacity) }} 积分</span>
-      </div>
-      <p v-if="wallet.balance < 0" class="wallet-note">
-        待抵扣 {{ formatCredits(-wallet.balance) }} 积分，后续赠送将优先抵扣。
-      </p>
-      <p class="wallet-note">
-        注册赠送
-        {{ formatCredits(wallet.signup_credits) }} 积分；次月起每月补充最多
-        {{ formatCredits(wallet.monthly_credits) }}，补至
-        {{ formatCredits(wallet.monthly_cap) }}。
-      </p>
-      <div class="credit-card-box">
-        <div class="credit-card-copy">
-          <strong>兑换积分卡</strong>
-          <span>输入管理员发放的兑换码，可增加积分或重置可用积分。</span>
-        </div>
-        <div class="credit-card-actions">
-          <input
-            v-model="creditCardCode"
-            class="form-input credit-card-input"
-            placeholder="输入积分卡兑换码"
-            @keyup.enter="redeemCreditCard"
-          />
-          <button
-            class="btn btn-primary btn-sm"
-            :disabled="redeemingCard || !creditCardCode.trim()"
-            @click="redeemCreditCard"
-          >
-            {{ redeemingCard ? "兑换中..." : "兑换" }}
-          </button>
-        </div>
-        <div
-          v-if="creditCardMessage"
-          class="status-hint"
-          :class="creditCardStatus"
-        >
-          {{ creditCardMessage }}
-        </div>
-      </div>
-      <div class="wallet-reward">
-        <div class="wallet-reward-copy">
-          <a
-            href="https://github.com/Tencent/WeSmartFlow"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Star WeSmartFlow</a
-          >
-          <span
-            >额外获得
-            {{ formatCredits(wallet.github_reward_credits) }} 积分</span
-          >
-        </div>
-        <span v-if="wallet.github_reward_claimed" class="wallet-claimed"
-          >✓ 已领取</span
-        >
-        <button
-          v-else
-          class="wallet-claim-button"
-          :disabled="rewardLoading"
-          @click="claimGithubReward"
-        >
-          {{
-            rewardLoading
-              ? "正在跳转…"
-              : wallet.github_linked
-                ? "验证并领取"
-                : "绑定 GitHub 并领取"
-          }}
-        </button>
-      </div>
-      <p v-if="rewardMessage" class="wallet-note" role="status">
-        {{ rewardMessage }}
-      </p>
-      <details class="wallet-history">
-        <summary>积分明细</summary>
-        <div
-          v-for="(entry, index) in wallet.transactions"
-          :key="index"
-          class="wallet-entry"
-        >
-          <div>
-            <span>{{ transactionLabel(entry.kind) }}</span
-            ><time>{{ new Date(entry.created_at).toLocaleString() }}</time>
-          </div>
-          <span
-            class="wallet-entry-amount"
-            :class="{ 'is-gain': entry.amount > 0 }"
-            >{{ entry.amount > 0 ? "+" : entry.amount < 0 ? "−" : ""
-            }}{{ formatCredits(Math.abs(entry.amount)) }}</span
-          >
-        </div>
-      </details>
     </div>
 
     <div class="settings-layout">
@@ -173,7 +18,7 @@
           :key="tab.key"
           class="st-btn"
           :class="{ active: activeTab === tab.key }"
-          @click="activeTab = tab.key"
+          @click="selectTab(tab.key)"
         >
           <span v-html="tab.icon" />
           {{ tab.label }}
@@ -182,8 +27,28 @@
 
       <!-- Content -->
       <div class="settings-content">
-        <!-- AI 模型 -->
-        <div v-if="activeTab === 'model'">
+        <!-- 账户额度 -->
+        <div v-if="activeTab === 'account'">
+          <AccountQuota />
+        </div>
+
+        <!-- 模型与服务（合并 AI 模型 / 联网搜索 / 图像生成 / 语音合成） -->
+        <div v-if="activeTab === 'services'" class="services-stack">
+          <!-- 功能可用性（issue #62/#103） -->
+          <div v-if="features" class="features-status card">
+            <span class="fs-title">功能状态</span>
+            <span
+              v-for="(ok, name) in features"
+              :key="name"
+              class="fs-chip"
+              :class="ok ? 'ok' : 'off'"
+              :title="ok ? '' : featureHints[name] || '未配置'"
+            >
+              {{ featureLabels[name] || name }}{{ ok ? " ✓" : " 未配置" }}
+            </span>
+          </div>
+
+          <!-- AI 模型 -->
           <div class="settings-section card">
             <div class="ss-title">AI 模型配置</div>
             <p class="ss-desc">
@@ -199,6 +64,10 @@
                   <input
                     v-model="form.llm_api_key"
                     class="form-input"
+                    autocomplete="new-password"
+                    name="llm_api_key"
+                    data-lpignore="true"
+                    data-1p-ignore
                     :type="showKey ? 'text' : 'password'"
                     placeholder="sk-..."
                   />
@@ -211,6 +80,13 @@
                 </div>
                 <div v-if="maskedKeys.llm_api_key" class="field-hint">
                   当前已保存：{{ maskedKeys.llm_api_key }}
+                  <button
+                    type="button"
+                    class="link-danger"
+                    @click="clearSecret('llm_api_key')"
+                  >
+                    清除
+                  </button>
                 </div>
               </div>
               <div class="form-item">
@@ -240,7 +116,7 @@
                   :disabled="testing"
                   @click="testLLM"
                 >
-                  {{ testing ? "测试中..." : "测试连接" }}
+                  {{ testing ? "测试中..." : "测试并保存" }}
                 </button>
                 <div
                   v-if="testStatus !== 'idle'"
@@ -253,20 +129,19 @@
               </div>
             </div>
           </div>
-        </div>
-
-        <!-- Tavily 搜索 -->
-        <div v-if="activeTab === 'tavily'">
+          <!-- Tavily 搜索 -->
           <div class="settings-section card">
-            <div class="ss-title">Tavily 搜索配置</div>
+            <div class="ss-title">联网搜索配置</div>
             <p class="ss-desc">
-              Tavily 是专为 AI 设计的搜索 API，用于联网搜索增强回答。访问
+              联网搜索用于增强回答。部署方已提供搜索服务时无需配置即可使用；
+              也可以填写自己的 Tavily Key（访问
               <a
+                class="ss-link"
                 href="https://tavily.com"
                 target="_blank"
-                style="color: var(--brand-light)"
+                rel="noopener noreferrer"
                 >tavily.com</a
-              >获取 <strong>免费</strong> API Key。
+              >获取 <strong>免费</strong> API Key），填写后将使用你自己的 Key。
             </p>
             <div class="config-block">
               <div class="cb-title">API 配置</div>
@@ -276,6 +151,10 @@
                   <input
                     v-model="form.tavily_api_key"
                     class="form-input"
+                    autocomplete="new-password"
+                    name="tavily_api_key"
+                    data-lpignore="true"
+                    data-1p-ignore
                     :type="showTavilyKey ? 'text' : 'password'"
                     placeholder="tvly-..."
                   />
@@ -288,6 +167,13 @@
                 </div>
                 <div v-if="maskedKeys.tavily_api_key" class="field-hint">
                   当前已保存：{{ maskedKeys.tavily_api_key }}
+                  <button
+                    type="button"
+                    class="link-danger"
+                    @click="clearSecret('tavily_api_key')"
+                  >
+                    清除
+                  </button>
                 </div>
               </div>
               <div class="form-item-row">
@@ -296,7 +182,7 @@
                   :disabled="testingTavily"
                   @click="testTavily"
                 >
-                  {{ testingTavily ? "测试中..." : "测试连接" }}
+                  {{ testingTavily ? "测试中..." : "测试并保存" }}
                 </button>
                 <div
                   v-if="tavilyStatus !== 'idle'"
@@ -311,10 +197,7 @@
               </div>
             </div>
           </div>
-        </div>
-
-        <!-- 图像生成 -->
-        <div v-if="activeTab === 'image'">
+          <!-- 图像生成 -->
           <div class="settings-section card">
             <div class="ss-title">图像生成 API 配置</div>
             <p class="ss-desc">
@@ -329,6 +212,10 @@
                   <input
                     v-model="form.img_api_key"
                     class="form-input"
+                    autocomplete="new-password"
+                    name="img_api_key"
+                    data-lpignore="true"
+                    data-1p-ignore
                     :type="showImgKey ? 'text' : 'password'"
                     placeholder="any"
                   />
@@ -341,6 +228,13 @@
                 </div>
                 <div v-if="maskedKeys.img_api_key" class="field-hint">
                   当前已保存：{{ maskedKeys.img_api_key }}
+                  <button
+                    type="button"
+                    class="link-danger"
+                    @click="clearSecret('img_api_key')"
+                  >
+                    清除
+                  </button>
                 </div>
               </div>
               <div class="form-item">
@@ -365,7 +259,7 @@
                   :disabled="testingImage"
                   @click="testImageGen"
                 >
-                  {{ testingImage ? "测试中..." : "测试连接" }}
+                  {{ testingImage ? "测试中..." : "测试并保存" }}
                 </button>
                 <div
                   v-if="imageStatus !== 'idle'"
@@ -383,6 +277,107 @@
               </div>
             </div>
           </div>
+          <!-- 语音合成 -->
+          <div class="settings-section card">
+            <div class="ss-title">语音合成配置</div>
+            <p class="ss-desc">
+              语音合成用于课程讲解和知识卡片的配音。部署方已提供服务时无需配置；
+              填写自己的 Key 后将使用你自己的服务，不消耗平台积分。 只填 Key
+              时使用阿里云 DashScope（qwen3-tts）；使用 OpenAI 兼容服务
+              （<code>/audio/speech</code>）时，请同时填写 Base URL 与模型名称。
+            </p>
+            <div class="config-block">
+              <div class="cb-title">API 配置</div>
+              <div class="form-item">
+                <label>API Key</label>
+                <div class="input-with-btn">
+                  <input
+                    v-model="form.tts_api_key"
+                    class="form-input"
+                    autocomplete="new-password"
+                    name="tts_api_key"
+                    data-lpignore="true"
+                    data-1p-ignore
+                    :type="showTtsKey ? 'text' : 'password'"
+                    placeholder="sk-..."
+                  />
+                  <button
+                    class="btn btn-ghost btn-sm"
+                    @click="showTtsKey = !showTtsKey"
+                  >
+                    {{ showTtsKey ? "隐藏" : "显示" }}
+                  </button>
+                </div>
+                <div v-if="maskedKeys.tts_api_key" class="field-hint">
+                  当前已保存：{{ maskedKeys.tts_api_key }}
+                  <button
+                    type="button"
+                    class="link-danger"
+                    @click="clearSecret('tts_api_key')"
+                  >
+                    清除
+                  </button>
+                </div>
+              </div>
+              <div class="form-item">
+                <label
+                  >Base URL
+                  <span class="optional">（OpenAI 兼容服务必填）</span></label
+                >
+                <input
+                  v-model="form.tts_base_url"
+                  class="form-input"
+                  placeholder="https://api.openai.com/v1"
+                />
+              </div>
+              <div class="form-item">
+                <label
+                  >模型名称
+                  <span class="optional">（OpenAI 兼容服务必填）</span></label
+                >
+                <input
+                  v-model="form.tts_model"
+                  class="form-input"
+                  placeholder="tts-1 / minimax-speech-turbo ..."
+                />
+              </div>
+              <div class="form-item">
+                <label
+                  >默认音色
+                  <span class="optional"
+                    >（可选，仅 OpenAI 兼容服务）</span
+                  ></label
+                >
+                <input
+                  v-model="form.tts_voice"
+                  class="form-input"
+                  placeholder="alloy / presenter_female ..."
+                />
+              </div>
+              <div class="form-item-row">
+                <button
+                  class="btn btn-ghost btn-sm"
+                  :disabled="testingTts"
+                  @click="testTts"
+                >
+                  {{ testingTts ? "测试中..." : "测试并保存" }}
+                </button>
+                <div
+                  v-if="ttsStatus !== 'idle'"
+                  class="status-hint"
+                  :class="ttsStatus"
+                >
+                  <span v-if="ttsStatus === 'success'">✓ {{ ttsReply }}</span>
+                  <span v-else>✗ {{ ttsError }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 微信助手（WeClaw） -->
+        <div v-if="activeTab === 'weclaw'" class="embedded-weclaw">
+          <WeclawView />
         </div>
 
         <!-- 数据备份 -->
@@ -488,7 +483,11 @@
                 </svg>
                 GitHub
               </a>
-              <a class="btn btn-ghost btn-sm" href="#" target="_blank"
+              <a
+                class="btn btn-ghost btn-sm"
+                href="https://github.com/Tencent/WeSmartFlow#readme"
+                target="_blank"
+                rel="noopener noreferrer"
                 >📖 文档</a
               >
             </div>
@@ -500,14 +499,49 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed } from "vue";
-import { settingsApi, authApi } from "@/api";
-import { useAuth } from "@/composables/useAuth.js";
+import { ref, reactive, onMounted, watch, defineAsyncComponent } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { settingsApi } from "@/api";
+const AccountQuota = defineAsyncComponent(
+  () => import("@/components/AccountQuota.vue"),
+);
+const WeclawView = defineAsyncComponent(() => import("@/views/WeclawView.vue"));
+import {
+  GROUPS,
+  GROUP_LABELS,
+  clearPayload,
+  groupOfSecret,
+  groupPayload,
+} from "@/features/settings/settingsGroups.js";
 
-const activeTab = ref("model");
+const route = useRoute();
+const router = useRouter();
+const VALID_TABS = new Set([
+  "services",
+  "account",
+  "weclaw",
+  "backup",
+  "about",
+]);
+function normalizeTab(raw) {
+  const key = String(raw || "").trim();
+  if (["model", "tavily", "image", "tts"].includes(key)) return "services";
+  return VALID_TABS.has(key) ? key : "services";
+}
+const activeTab = ref(normalizeTab(route.query.tab));
+watch(
+  () => route.query.tab,
+  (val) => {
+    activeTab.value = normalizeTab(val);
+  },
+);
+function selectTab(key) {
+  activeTab.value = key;
+  if (route.query.tab !== key) {
+    router.replace({ path: "/settings", query: { ...route.query, tab: key } });
+  }
+}
 const showKey = ref(false);
-const saving = ref(false);
-const saveSuccess = ref(false);
 const testing = ref(false);
 const testStatus = ref("idle"); // 'idle' | 'success' | 'error'
 const testReply = ref("");
@@ -528,95 +562,37 @@ const imageReply = ref("");
 const imageError = ref("");
 const testImageUrl = ref(""); // 测试生成的图片 base64 data URL
 
+// 语音合成测试状态
+const showTtsKey = ref(false);
+const testingTts = ref(false);
+const ttsStatus = ref("idle"); // 'idle' | 'success' | 'error'
+const ttsReply = ref("");
+const ttsError = ref("");
+
 // 用量数据
-const quotaLoaded = ref(false);
 const features = ref(null);
 const featureLabels = {
   llm: "AI 对话",
   search: "联网搜索",
   image: "图像生成",
+  tts: "语音合成",
+};
+// 未配置时的原因提示（悬停显示），与后端 /api/settings/features 判定口径一致
+const featureHints = {
+  llm: "需配置 LLM API Key；填写自己的 Key 时必须同时填写 Base URL 与模型名称",
+  search: "未配置搜索服务，可在「联网搜索」中填写自己的 Tavily Key",
+  image: "需同时配置图像生成 API Key 与 Base URL",
+  tts: "未配置语音合成服务，可在「语音合成」中填写自己的 Key（OpenAI 兼容服务需同时填 Base URL 与模型）",
 };
 async function loadFeatures() {
   try {
-    const r = await settingsApi.getFeatures();
-    features.value = r.data;
+    // api.get 直接返回解析后的 JSON（无 .data 包装）；401 时返回 undefined
+    features.value = (await settingsApi.getFeatures()) || null;
   } catch {
     /* 静默失败：状态条不显示 */
   }
 }
 loadFeatures();
-const wallet = ref({ remaining: 0, used: 0, transactions: [] });
-const rewardLoading = ref(false);
-const { user } = useAuth();
-const rewardMessage = ref("");
-const creditCardCode = ref("");
-const redeemingCard = ref(false);
-const creditCardStatus = ref("idle");
-const creditCardMessage = ref("");
-const formatCredits = (credits) => Number(credits || 0).toLocaleString("zh-CN");
-const walletCapacity = computed(() =>
-  Math.max(
-    Number(wallet.value.signup_credits || 5000000) +
-      (wallet.value.github_reward_claimed
-        ? Number(wallet.value.github_reward_credits || 0)
-        : 0),
-    Number(wallet.value.remaining || 0),
-  ),
-);
-const walletPercent = computed(() =>
-  Math.min(
-    100,
-    Math.max(
-      0,
-      (Number(wallet.value.remaining || 0) / walletCapacity.value) * 100,
-    ),
-  ),
-);
-
-const transactionLabel = (kind) =>
-  ({
-    signup: "注册/迁移赠送",
-    monthly: "月度补充",
-    github_star: "GitHub Star 奖励",
-    credit_card_add: "积分卡充值",
-    credit_card_reset: "积分卡重置",
-    usage: "API 消费",
-  })[kind] || kind;
-async function claimGithubReward() {
-  rewardLoading.value = true;
-  rewardMessage.value = "";
-  try {
-    const { authorize_url } = await authApi.getGitHubAuthorizeUrl(true);
-    sessionStorage.setItem("github-oauth-purpose", "reward");
-    window.location.href = authorize_url;
-  } catch (error) {
-    rewardMessage.value = error.message;
-    rewardLoading.value = false;
-  }
-}
-
-async function redeemCreditCard() {
-  const code = creditCardCode.value.trim();
-  if (!code) return;
-  redeemingCard.value = true;
-  creditCardStatus.value = "idle";
-  creditCardMessage.value = "";
-  try {
-    const data = await settingsApi.redeemCreditCard(code);
-    const value =
-      data.mode === "reset" ? data.card_amount : Math.abs(data.amount || 0);
-    const verb = data.mode === "reset" ? "已重置为" : "已增加";
-    creditCardStatus.value = "success";
-    creditCardMessage.value = `${verb} ${formatCredits(value)} 积分，当前可用 ${formatCredits(data.remaining)} 积分。`;
-    creditCardCode.value = "";
-    await loadQuota();
-  } catch (error) {
-    creditCardStatus.value = "error";
-    creditCardMessage.value = error.message || "兑换失败";
-  } finally {
-    redeemingCard.value = false;
-  }
-}
 
 // 数据备份状态
 const exportingBackup = ref(false);
@@ -625,7 +601,7 @@ const backupStatus = ref("");
 const backupStatusType = ref("success");
 const backupFileInput = ref(null);
 
-// 表单数据（用户输入，空字符串表示不修改）
+// 表单数据（密钥留空表示沿用已保存的值）
 const form = reactive({
   llm_api_key: "",
   llm_base_url: "",
@@ -634,6 +610,10 @@ const form = reactive({
   img_api_key: "",
   img_base_url: "",
   img_model: "",
+  tts_api_key: "",
+  tts_base_url: "",
+  tts_model: "",
+  tts_voice: "",
 });
 
 // 已保存的脱敏值（用于提示用户当前已配置）
@@ -641,23 +621,24 @@ const maskedKeys = reactive({
   llm_api_key: "",
   tavily_api_key: "",
   img_api_key: "",
+  tts_api_key: "",
 });
 
 const tabs = [
   {
-    key: "model",
-    label: "AI 模型",
+    key: "services",
+    label: "模型与服务",
     icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
   },
   {
-    key: "tavily",
-    label: "Tavily 搜索",
-    icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+    key: "account",
+    label: "账户额度",
+    icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg>`,
   },
   {
-    key: "image",
-    label: "图像生成",
-    icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
+    key: "weclaw",
+    label: "微信助手",
+    icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>`,
   },
   {
     key: "backup",
@@ -671,23 +652,6 @@ const tabs = [
   },
 ];
 
-// 加载用量数据
-async function loadQuota() {
-  try {
-    const data = await settingsApi.getQuota();
-    wallet.value = data;
-    const key = `github-reward:${user.value?.id || user.value?.user_id || ""}`;
-    rewardMessage.value = (sessionStorage.getItem(key) || "").replace(
-      "Star 奖励 5 元已到账。",
-      "Star 奖励 5,000,000 积分已到账。",
-    );
-    sessionStorage.removeItem(key);
-    quotaLoaded.value = true;
-  } catch (e) {
-    console.error("加载用量数据失败", e);
-  }
-}
-
 // 加载当前配置
 async function loadSettings() {
   try {
@@ -697,112 +661,104 @@ async function loadSettings() {
     form.llm_model = data.llm_model || "";
     form.img_base_url = data.img_base_url || "";
     form.img_model = data.img_model || "";
+    form.tts_base_url = data.tts_base_url || "";
+    form.tts_model = data.tts_model || "";
+    form.tts_voice = data.tts_voice || "";
     // 敏感字段只存脱敏值用于提示
     maskedKeys.llm_api_key = data.llm_api_key || "";
     maskedKeys.tavily_api_key = data.tavily_api_key || "";
     maskedKeys.img_api_key = data.img_api_key || "";
+    maskedKeys.tts_api_key = data.tts_api_key || "";
   } catch (e) {
     console.error("加载设置失败", e);
   }
 }
 
-// 保存设置
-async function saveAll() {
-  saving.value = true;
+/**
+ * 测试并保存：把表单候选值交给后端测试，测试通过才写入；
+ * 失败时已保存的配置保持不变。
+ */
+async function testAndSave(group, call, state) {
+  state.busy.value = true;
+  state.status.value = "idle";
   try {
-    // 只发送非空字段（空字符串表示用户没有输入新值，不覆盖）
-    const payload = {};
-    for (const [k, v] of Object.entries(form)) {
-      if (v !== "") payload[k] = v;
-    }
-    const data = await settingsApi.save(payload);
-    if (data.ok) {
-      // 保存成功后重新加载（刷新脱敏提示，清空密码输入框）
-      form.llm_api_key = "";
-      form.tavily_api_key = "";
-      form.img_api_key = "";
-      await loadSettings();
-      // 显示保存成功状态，1.5s 后恢复
-      saveSuccess.value = true;
-      setTimeout(() => {
-        saveSuccess.value = false;
-      }, 1500);
-    }
-  } catch (e) {
-    console.error("保存失败", e);
-  } finally {
-    saving.value = false;
-  }
-}
-
-// 测试 LLM 连接
-async function testLLM() {
-  testing.value = true;
-  testStatus.value = "idle";
-  try {
-    const data = await settingsApi.testLLM();
-    if (data.ok) {
-      testStatus.value = "success";
-      testReply.value = data.reply || "连接成功";
-    } else {
-      testStatus.value = "error";
-      testError.value = data.error || "连接失败";
-    }
-  } catch (e) {
-    testStatus.value = "error";
-    testError.value = String(e);
-  } finally {
-    testing.value = false;
-    loadQuota();
-  }
-}
-
-// 测试 Tavily 连接
-async function testTavily() {
-  testingTavily.value = true;
-  tavilyStatus.value = "idle";
-  try {
-    const data = await settingsApi.testTavily();
-    if (data.ok) {
-      tavilyStatus.value = "success";
-      tavilyReply.value = data.reply || "连接成功";
-    } else {
-      tavilyStatus.value = "error";
-      tavilyError.value = data.error || "连接失败";
-    }
-  } catch (e) {
-    tavilyStatus.value = "error";
-    tavilyError.value = String(e);
-  } finally {
-    testingTavily.value = false;
-    loadQuota();
-  }
-}
-
-// 测试图像生成连接
-async function testImageGen() {
-  testingImage.value = true;
-  imageStatus.value = "idle";
-  testImageUrl.value = "";
-  try {
-    const data = await settingsApi.testImage();
-    if (data.ok) {
-      imageStatus.value = "success";
-      imageReply.value = data.reply || "连接成功";
-      if (data.image) {
-        testImageUrl.value = data.image;
+    const data = await call(groupPayload(group, form));
+    if (data?.ok) {
+      state.status.value = "success";
+      const reply = data.reply || "连接成功";
+      state.reply.value = data.saved ? `${reply}，已保存` : reply;
+      if (data.saved) {
+        form[GROUPS[group][0]] = "";
+        await Promise.all([loadSettings(), loadFeatures()]);
       }
-    } else {
-      imageStatus.value = "error";
-      imageError.value = data.error || "连接失败";
+      return data;
+    }
+    state.status.value = "error";
+    state.error.value = `${data?.error || "连接失败"}（未保存，原配置不变）`;
+    return data;
+  } catch (e) {
+    state.status.value = "error";
+    state.error.value = `${e?.message || String(e)}（未保存，原配置不变）`;
+    return null;
+  } finally {
+    state.busy.value = false;
+  }
+}
+
+// 清除整组配置，恢复使用平台默认服务（成套生效，不能只清 Key 留下 Base URL）
+async function clearSecret(name) {
+  const group = groupOfSecret(name);
+  const ok = window.confirm(
+    `确定清除自己的「${GROUP_LABELS[group]}」配置吗？清除后将使用平台默认服务。`,
+  );
+  if (!ok) return;
+  try {
+    const data = await settingsApi.save(clearPayload(group));
+    if (data?.ok) {
+      for (const k of GROUPS[group]) form[k] = "";
+      await Promise.all([loadSettings(), loadFeatures()]);
     }
   } catch (e) {
-    imageStatus.value = "error";
-    imageError.value = String(e);
-  } finally {
-    testingImage.value = false;
-    loadQuota();
+    window.alert(`清除失败：${e?.message || e}`);
   }
+}
+
+function testLLM() {
+  return testAndSave("llm", settingsApi.testLLM, {
+    busy: testing,
+    status: testStatus,
+    reply: testReply,
+    error: testError,
+  });
+}
+
+function testTavily() {
+  return testAndSave("search", settingsApi.testTavily, {
+    busy: testingTavily,
+    status: tavilyStatus,
+    reply: tavilyReply,
+    error: tavilyError,
+  });
+}
+
+async function testImageGen() {
+  testImageUrl.value = "";
+  const data = await testAndSave("image", settingsApi.testImage, {
+    busy: testingImage,
+    status: imageStatus,
+    reply: imageReply,
+    error: imageError,
+  });
+  if (data?.ok && data.image) testImageUrl.value = data.image;
+}
+
+function testTts() {
+  return testAndSave("tts", settingsApi.testTts, {
+    busy: testingTts,
+    status: ttsStatus,
+    reply: ttsReply,
+    error: ttsError,
+  });
 }
 
 async function exportBackup() {
@@ -855,7 +811,6 @@ async function onBackupFileChange(e) {
 
 onMounted(() => {
   loadSettings();
-  loadQuota();
 });
 </script>
 
@@ -867,6 +822,32 @@ onMounted(() => {
   display: grid;
   grid-template-columns: 180px 1fr;
   gap: 16px;
+}
+
+.settings-content {
+  min-width: 0;
+}
+
+.services-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.services-stack .features-status,
+.services-stack .settings-section {
+  margin-bottom: 0;
+}
+
+.embedded-weclaw :deep(.weclaw-page) {
+  padding: 0;
+  justify-content: flex-start;
+}
+
+.embedded-weclaw :deep(.wc-card) {
+  max-width: none;
+  box-shadow: none;
+  background: var(--bg-card);
 }
 
 /* Tabs */
@@ -1024,6 +1005,16 @@ onMounted(() => {
   color: var(--text-muted);
   margin-top: 4px;
 }
+.link-danger {
+  margin-left: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--red, #ef4444);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
 .optional {
   font-size: 11px;
   color: var(--text-dim);
@@ -1109,280 +1100,6 @@ onMounted(() => {
   color: #ef4444;
 }
 
-.wallet-badge {
-  margin-left: auto;
-  padding: 3px 9px;
-  border-radius: 20px;
-  font-size: 11px;
-  color: var(--text-secondary);
-  background: var(--bg-base);
-}
-.wallet-balance-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 20px 0 16px;
-  flex-wrap: wrap;
-}
-.wallet-number {
-  font-size: 32px;
-  font-weight: 650;
-  letter-spacing: -1px;
-  font-variant-numeric: tabular-nums;
-}
-.wallet-unit {
-  margin-left: 10px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.wallet-progress {
-  height: 9px;
-  border-radius: 20px;
-  overflow: hidden;
-  background: var(--border);
-}
-.wallet-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent, #6366f1);
-  transition: width 0.3s ease;
-}
-.wallet-progress-fill.is-low {
-  background: var(--orange, #d99b45);
-}
-.wallet-scale {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 7px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.wallet-note {
-  margin: 14px 0 0;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--text-muted);
-}
-.wallet-reward {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 20px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.wallet-reward-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.wallet-reward-copy a {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  text-decoration: none;
-}
-.wallet-reward-copy a:hover {
-  text-decoration: underline;
-}
-.wallet-reward-copy span {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.wallet-claim-button {
-  flex-shrink: 0;
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-base);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.wallet-claim-button:hover {
-  border-color: var(--accent, #6366f1);
-}
-.wallet-claim-button:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-.credit-card-box {
-  margin-top: 18px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-hover);
-}
-.credit-card-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-bottom: 12px;
-}
-.credit-card-copy strong {
-  font-size: 13px;
-  color: var(--text-primary);
-}
-.credit-card-copy span {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.credit-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.credit-card-input {
-  flex: 1;
-  min-width: 220px;
-}
-.wallet-claimed {
-  font-size: 12px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-.wallet-history {
-  margin-top: 18px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.wallet-history summary {
-  cursor: pointer;
-  padding: 4px 0;
-}
-.wallet-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
-.wallet-entry > div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.wallet-entry time {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-.wallet-entry-amount {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.wallet-entry-amount.is-gain {
-  color: var(--accent, #6366f1);
-}
-@media (max-width: 480px) {
-  .wallet-number {
-    font-size: 27px;
-  }
-  .wallet-reward {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .wallet-progress-fill {
-    transition: none;
-  }
-}
-
-.quota-overview {
-  padding: 18px 22px;
-  margin-bottom: 16px;
-}
-.quota-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-  color: var(--text-secondary);
-}
-.quota-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-.quota-hint {
-  font-size: 11px;
-  color: var(--text-dim);
-  margin-left: auto;
-}
-.quota-bars {
-  display: flex;
-  gap: 16px;
-}
-.quota-item {
-  flex: 1;
-  min-width: 0;
-}
-.qi-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  font-size: 12px;
-}
-.qi-icon {
-  display: flex;
-  align-items: center;
-  color: var(--text-muted);
-}
-.qi-name {
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.qi-count {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--text-muted);
-  font-family: "Fira Code", monospace;
-}
-.qi-badge {
-  margin-left: auto;
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  font-weight: 600;
-}
-.qi-badge.unlimited {
-  background: var(--green-dim);
-  color: var(--green);
-}
-.qi-bar-track {
-  height: 6px;
-  background: var(--bg-hover);
-  border-radius: 3px;
-  overflow: hidden;
-}
-.qi-bar-fill {
-  height: 100%;
-  border-radius: 3px;
-  transition: width 0.6s ease;
-}
-.qi-bar-fill.bar-ok {
-  background: linear-gradient(90deg, #6366f1, #818cf8);
-}
-.qi-bar-fill.bar-warn {
-  background: linear-gradient(90deg, #f59e0b, #fbbf24);
-}
-.qi-bar-fill.bar-danger {
-  background: linear-gradient(90deg, #ef4444, #f87171);
-}
-.qi-bar-fill.unlimited-bar {
-  background: linear-gradient(90deg, #10b981, #34d399);
-  opacity: 0.5;
-}
-
-/* Data stats */
 .data-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1598,5 +1315,14 @@ onMounted(() => {
 .about-links {
   display: flex;
   gap: 8px;
+}
+.ss-link {
+  color: var(--brand-light);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  opacity: 0.92;
+}
+.ss-link:hover {
+  opacity: 1;
 }
 </style>

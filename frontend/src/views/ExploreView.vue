@@ -2,14 +2,15 @@
   <div class="explore-page page-std">
     <header class="page-header explore-header">
       <div>
-        <div class="eyebrow"><span>🔥</span> 全新内容</div>
-        <h1 class="page-title">探索</h1>
-        <p class="page-subtitle">从感兴趣的主题出发，在故事和实践中学习。</p>
+        <h1 class="page-title">互动世界</h1>
+        <p class="page-subtitle">
+          走进故事、实验与历史现场，在动手和对话中建立直觉。
+        </p>
       </div>
     </header>
 
     <nav class="breadcrumbs" aria-label="当前位置">
-      <strong>探索</strong><span aria-hidden="true">›</span
+      <strong>互动世界</strong><span aria-hidden="true">›</span
       ><b>{{ activeCategory?.title }}</b>
     </nav>
 
@@ -26,8 +27,7 @@
         :aria-pressed="category.id === activeCategoryId"
         @click="selectCategory(category.id)"
       >
-        <span>{{ category.icon }}</span
-        >{{ category.title }}
+        <span>{{ category.icon }}</span>{{ category.title }}
       </button>
     </div>
 

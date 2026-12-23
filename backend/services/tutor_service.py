@@ -72,15 +72,29 @@ class TutorService:
     def get_session(self, session_id: str) -> SessionSchema | None:
         return self.session_repo.get_by_id(session_id)
 
-    def list_sessions(self, user_id: str) -> list[SessionSchema]:
-        """列出用户的所有会话。"""
-        return self.session_repo.get_all(user_id)
+    def list_sessions(self, user_id: str, is_live=None) -> list[SessionSchema]:
+        """列出用户的所有会话；``is_live`` 用于放行仍在生成中的沉浸式课程。"""
+        return self.session_repo.get_all(user_id, is_live=is_live)
 
     def get_session_detail(self, user_id: str, session_id: str):
-        """获取会话详情（含消息），仅限本人；不存在或不属于该用户都返回 None。"""
-        if not self._assert_owner(user_id, session_id):
+        """获取会话详情（含消息），仅限本人；不存在或不属于该用户都返回 None。
+
+        例外：已发布的每日课程（系统所有）对所有登录用户只读开放，
+        返回时清空消息并标记 ``readonly``。
+        """
+        if self._assert_owner(user_id, session_id):
+            return self.session_repo.get_detail(session_id)
+        session = self.session_repo.get_by_id(session_id)
+        if not session:
             return None
-        return self.session_repo.get_detail(session_id)
+        from services.daily_courses.access import can_read_session
+
+        if not can_read_session(session.user_id, session_id, user_id):
+            return None
+        detail = self.session_repo.get_detail(session_id)
+        if detail is None:
+            return None
+        return detail.model_copy(update={"messages": [], "readonly": True})
 
     async def stream_chat(
         self,
@@ -102,6 +116,11 @@ class TutorService:
         """
         session = self._validate_session(user_id, session_id)
         is_immersive = (session.title or "").startswith("[AI课程]")
+
+        # 本轮对话及其派生任务（画像更新等）产生的用量归属该会话
+        from services.usage_meter import bind_usage_session
+
+        bind_usage_session(session_id)
 
         detail = self.session_repo.get_detail(session_id)
         chat_history = detail.messages if detail else []

@@ -134,6 +134,7 @@ AGENTS: Dict[str, AgentSpec] = {
             "kg_record_observation",
             "generate_html_card",
             "generate_viz",
+            "generate_micro_video",
             "smart_search",
             "read_file",
             "list_dir",

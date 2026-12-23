@@ -217,6 +217,10 @@ class QuizService:
         """
         node = self._resolve_node(user_id, node_id, strict=strict_node)
         node_id = node.id
+        if session_id:
+            from services.usage_meter import bind_usage_session
+
+            bind_usage_session(session_id)  # 现场出题的 LLM 用量归属该会话
 
         # 已作答过的题由 pick_unused 直接在 SQL 层排除；
         # 这里只需排除「已出但还没作答」的在途题，避免连续两次出同一道。
@@ -253,6 +257,9 @@ class QuizService:
                 options=p_options,
                 correct_answer=p_answer,
                 explanation=provided.get("explanation") or "",
+                hint=str(provided.get("hint") or "").strip(),
+                difficulty=str(provided.get("difficulty") or "medium").strip()
+                or "medium",
                 source="llm",
             )
             if not question_id:
@@ -337,6 +344,25 @@ class QuizService:
         data["elapsed_ms"] = int((time.perf_counter() - t0) * 1000)
         return data
 
+    @staticmethod
+    def _difficulty_for_mastery(mastery_level: float) -> tuple[str, str]:
+        """根据用户在该节点的掌握度自适应难度档位与命题策略。"""
+        m = float(mastery_level or 0.0)
+        if m < 0.4:
+            return (
+                "easy",
+                "基础档（用户刚接触该知识点）：侧重核心概念直觉、准确定义与常见误区排雷，表述清晰友好，不设偏门陷阱",
+            )
+        if m < 0.7:
+            return (
+                "medium",
+                "进阶档（用户已有基础理解）：侧重具体应用场景判断、机制因果链与相似概念对比",
+            )
+        return (
+            "hard",
+            "挑战档（用户较熟练）：侧重边界条件、反例定位、跨概念迁移与工程/理论权衡，要求深度理解",
+        )
+
     async def _generate_into_bank(
         self,
         user_id: str,
@@ -352,7 +378,19 @@ class QuizService:
         """
         node_id = node.id
         cursor = self.quiz_repo.count_by_node(user_id, node_id)
-        prompt = self._build_prompt(node, quiz_type, recent=recent, cursor=cursor)
+        mastery = float(
+            getattr(getattr(node, "memory", None), "mastery_level", None)
+            or getattr(node, "mastery_level", 0.0)
+            or 0.0
+        )
+        difficulty, diff_guide = self._difficulty_for_mastery(mastery)
+        prompt = self._build_prompt(
+            node,
+            quiz_type,
+            recent=recent,
+            cursor=cursor,
+            difficulty_guide=diff_guide,
+        )
         t0 = time.perf_counter()
         response = await get_llm(user_id, scene="quiz").async_think(
             messages=[
@@ -362,9 +400,10 @@ class QuizService:
             config=_sampling_for(effort_mode),
         )
         logger.info(
-            "LLM 出题耗时 %.2fs (mode=%s, node=%s)",
+            "LLM 出题耗时 %.2fs (mode=%s, diff=%s, node=%s)",
             time.perf_counter() - t0,
             resolve_effort_mode(effort_mode),
+            difficulty,
             node_id,
         )
 
@@ -384,11 +423,103 @@ class QuizService:
             options=quiz_data.get("options"),
             correct_answer=correct_answer,
             explanation=quiz_data.get("explanation", "") or "",
+            hint=str(quiz_data.get("hint") or "").strip(),
+            difficulty=difficulty,
             source="llm",
         )
         if not question_id:
             raise ValueError("出题失败：题目入库异常，请重试")
         return question_id
+
+    def list_mistakes(self, user_id: str, limit: int = 40) -> dict:
+        """返回当前尚未攻克的错题本列表。"""
+        items = self.quiz_repo.get_active_mistakes(user_id, limit=limit)
+        return {"items": items, "total": len(items)}
+
+    def retry_question(self, user_id: str, question_id: str) -> dict:
+        """基于题库中已有的错题/旧题立即创建一次新的作答实例（零 LLM 等待）。"""
+        bank = self.bank_repo.get_by_id(question_id)
+        if not bank or bank["user_id"] != user_id:
+            raise ValueError("题目不存在或无权访问")
+        quiz = self.quiz_repo.create(
+            user_id=user_id,
+            node_id=bank["node_id"],
+            session_id=None,
+            question_id=bank["id"],
+        )
+        self.bank_repo.mark_used(bank["id"])
+        data = quiz.model_dump(mode="json")
+        data["effort_mode"] = "bank"
+        data["elapsed_ms"] = 0
+        return data
+
+    def get_smart_review_plan(self, user_id: str, count: int = 5) -> dict:
+        """结合 SM-2 到期复习日期、活跃错题数与掌握度，编排今日智能连刷队列。"""
+        from datetime import datetime, timezone
+
+        count = max(1, min(int(count or 5), 15))
+        briefs = self.node_repo.get_all(user_id)
+        mistake_counts = self.quiz_repo.mistake_counts_by_node(user_id)
+        today_str = datetime.now(timezone.utc).date().isoformat()
+
+        scored = []
+        due_total = 0
+        for b in briefs:
+            mastery = float(getattr(b, "mastery_level", 0.0) or 0.0)
+            due_date = str(getattr(b, "due_date", "") or "")
+            is_due = bool(due_date and due_date <= today_str)
+            if is_due:
+                due_total += 1
+            m_cnt = mistake_counts.get(b.id, 0)
+            if m_cnt > 0 and is_due:
+                priority, reason = 0, "错题到期"
+            elif m_cnt > 0:
+                priority, reason = 1, "错题攻坚"
+            elif is_due:
+                priority, reason = 2, "到期复习"
+            elif mastery < 0.5:
+                priority, reason = 3, "薄弱巩固"
+            else:
+                priority, reason = 4, "进阶保持"
+            scored.append(
+                (
+                    priority,
+                    mastery,
+                    due_date or "9999-99-99",
+                    {
+                        "node_id": b.id,
+                        "title": b.title,
+                        "mastery_level": round(mastery, 3),
+                        "due_date": due_date or None,
+                        "is_due": is_due,
+                        "mistake_count": m_cnt,
+                        "reason": reason,
+                    },
+                )
+            )
+        scored.sort(key=lambda x: (x[0], x[1], x[2]))
+        picked = [row[3] for row in scored[:count]]
+        # 为每题推荐合适题型：低掌握度偏选择题，进阶穿插判断/填空
+        for idx, item in enumerate(picked):
+            m = item["mastery_level"]
+            if m < 0.4:
+                item["recommended_type"] = "multiple_choice"
+            elif m < 0.7:
+                item["recommended_type"] = (
+                    "true_false" if idx % 3 == 1 else "multiple_choice"
+                )
+            else:
+                item["recommended_type"] = (
+                    "fill_in"
+                    if idx % 3 == 2
+                    else ("true_false" if idx % 3 == 1 else "multiple_choice")
+                )
+        return {
+            "items": picked,
+            "due_count": due_total,
+            "mistake_total": sum(mistake_counts.values()),
+            "node_total": len(briefs),
+        }
 
     def get_quiz(self, user_id: str, quiz_id: str) -> dict:
         """获取一道题，供前端答题卡片渲染。"""
@@ -410,7 +541,12 @@ class QuizService:
             raise AlreadyAnsweredError(f"题目 {quiz_id} 已作答，不能重复提交")
 
         # 评分
+        comment = ""
+        correct_index: Optional[int] = None
         if quiz.quiz_type == "multiple_choice":
+            correct_index = self._resolve_correct_option_index(
+                quiz.correct_answer, quiz.options
+            )
             is_correct = self._check_multiple_choice(
                 user_answer, quiz.correct_answer, quiz.options
             )
@@ -421,15 +557,18 @@ class QuizService:
             score = 1.0 if is_correct else 0.0
             graded = True
         else:
-            # 主观题（填空题 / 简答题）：LLM 评分
-            is_correct, score, graded = await self._llm_grade(
+            # 主观题（填空题 / 简答题）：LLM 评分并保留个性化评语
+            is_correct, score, graded, comment = await self._llm_grade(
                 user_id, quiz.question, quiz.correct_answer, user_answer
             )
 
-        self.quiz_repo.submit_answer(quiz_id, user_answer, is_correct, score)
+        self.quiz_repo.submit_answer(
+            quiz_id, user_answer, is_correct, score, comment=comment
+        )
 
         # 评分失败（LLM 不可用/返回不可解析）时不动掌握度——
         # 否则用户答对了也会因为系统故障被扣分。
+        new_mastery: Optional[float] = None
         if not graded:
             logger.warning(
                 "quiz %s 评分失败，跳过掌握度更新（node=%s）", quiz_id, quiz.node_id
@@ -443,6 +582,7 @@ class QuizService:
                 user_id, quiz.node_id, quality
             )
             mastery_delta = memory_result["mastery_delta"]
+            new_mastery = memory_result.get("mastery_level")
 
         learning_map_evidence = None
         if graded:
@@ -478,8 +618,11 @@ class QuizService:
             "is_correct": is_correct,
             "score": score,
             "correct_answer": quiz.correct_answer,
+            "correct_index": correct_index,
             "explanation": quiz.explanation,
+            "comment": comment,
             "mastery_delta": mastery_delta,
+            "new_mastery": new_mastery,
             "learning_map_evidence": learning_map_evidence,
         }
 
@@ -490,6 +633,7 @@ class QuizService:
         *,
         recent: list[str] | None = None,
         cursor: int = 0,
+        difficulty_guide: str = "",
     ) -> str:
         """构造出题 prompt。
 
@@ -539,14 +683,16 @@ class QuizService:
             else ""
         )
 
+        diff_line = f"难度要求：{difficulty_guide}\n" if difficulty_guide else ""
         return f"""{node_info}
 本次考察角度：{angle}
-{avoid_block}
+{diff_line}{avoid_block}
 请{type_hint}。{dedup_hint}{_MATH_HINT}以如下 JSON 格式返回：
 {{
   "question": "题目内容",
   "options": ["A. ...", "B. ...", "C. ...", "D. ..."],  // 仅选择题需要
   "correct_answer": "正确答案（选择题只填字母如 B，判断题填「正确」或「错误」）",
+  "hint": "一句不直接剧透答案的思路点拨（15~45字）",
   "explanation": "详细解析"
 }}"""
 
@@ -572,6 +718,35 @@ class QuizService:
                 text = text[:_MAX_QUESTION_CHARS] + "…"
             lines.append(f"{i}. {text}")
         return "已出过的题目（禁止重复，也不要出换皮题）：\n" + "\n".join(lines) + "\n"
+
+    @staticmethod
+    def _resolve_correct_option_index(
+        correct_answer: str, options: list[str] | None
+    ) -> Optional[int]:
+        """解析选择题正确答案对应的 0-based 选项索引，确保前后端高亮口径 100% 一致。"""
+        ca = (correct_answer or "").strip()
+        if not ca:
+            return None
+        if len(ca) == 1 and ca.upper() in "ABCD":
+            return ord(ca.upper()) - 65
+        if len(ca) >= 2 and ca[0].upper() in "ABCD" and ca[1] in ".、) ）:： ":
+            return ord(ca[0].upper()) - 65
+        if options:
+            ca_lower = ca.lower()
+            for i, opt in enumerate(options):
+                opt_clean = str(opt or "").strip()
+                opt_content = opt_clean
+                if (
+                    len(opt_clean) >= 2
+                    and opt_clean[0].upper() in "ABCD"
+                    and opt_clean[1] in ".、) ）:： "
+                ):
+                    opt_content = opt_clean[2:].strip()
+                if ca_lower == opt_content.lower() or ca_lower == opt_clean.lower():
+                    return i
+        if ca[0].upper() in "ABCD":
+            return ord(ca[0].upper()) - 65
+        return None
 
     @staticmethod
     def _check_multiple_choice(
@@ -681,24 +856,25 @@ class QuizService:
 
     async def _llm_grade(
         self, user_id: str, question: str, correct_answer: str, user_answer: str
-    ) -> tuple[bool, float, bool]:
+    ) -> tuple[bool, float, bool, str]:
         """LLM 评分主观题。
 
         Returns:
-            ``(is_correct, score, graded)``
+            ``(is_correct, score, graded, comment)``
 
             - score 已夹紧到 [0.0, 1.0]，避免越界值污染 SM-2 的 quality。
             - graded 为 False 表示评分链路本身失败（LLM 不可用或返回不可解析），
               此时调用方应跳过掌握度更新，不能把系统故障算作用户答错。
+            - comment 为个性化批改评语，明确指出答对的点与遗漏/误区。
         """
-        prompt = f"""请评估以下答题的准确性。
+        prompt = f"""请评估以下答题的准确性，并给出简洁、有针对性的中文批改评语（指出答对的要点和遗漏/偏差之处，1~3 句话）。
 
 问题：{question}
 参考答案：{correct_answer}
 用户答案：{user_answer}
 
 请返回 JSON：
-{{"score": 0.8, "comment": "评语"}}
+{{"score": 0.8, "comment": "你准确说出了……，但遗漏了……"}}
 
 score 为 0~1 的浮点数，1.0 表示完全正确。"""
 
@@ -709,18 +885,19 @@ score 为 0~1 的浮点数，1.0 表示完全正确。"""
             )
         except Exception:  # pylint: disable=broad-except
             logger.warning("主观题评分调用 LLM 失败", exc_info=True)
-            return False, 0.0, False
+            return False, 0.0, False, ""
 
         try:
             data = _parse_llm_json(response.content)
             if not isinstance(data, dict) or "score" not in data:
                 raise ValueError(f"响应缺少 score 字段: {response.content[:120]!r}")
             score = max(0.0, min(1.0, float(data["score"])))
-            return score >= 0.6, score, True
+            comment = str(data.get("comment") or "").strip()[:500]
+            return score >= 0.6, score, True, comment
         except Exception:  # pylint: disable=broad-except
             logger.warning(
                 "主观题评分结果不可解析，跳过掌握度更新: %r",
                 (response.content or "")[:120],
                 exc_info=True,
             )
-            return False, 0.0, False
+            return False, 0.0, False, ""

@@ -19,8 +19,8 @@ logger = logging.getLogger(__name__)
 # 集中定义避免各处 SELECT 列表漂移。
 _QUIZ_SELECT = """
 SELECT q.id, q.user_id, q.node_id, q.question_id, q.session_id,
-       q.user_answer, q.is_correct, q.score, q.answered_at, q.created_at,
-       b.quiz_type, b.question, b.options, b.correct_answer, b.explanation,
+       q.user_answer, q.is_correct, q.score, q.comment, q.answered_at, q.created_at,
+       b.quiz_type, b.question, b.options, b.correct_answer, b.explanation, b.hint,
        b.difficulty, b.source
   FROM quizzes q
   JOIN question_bank b ON b.id = q.question_id
@@ -103,16 +103,80 @@ class QuizRepository(BaseRepository):
         return self.get_by_id(quiz_id)
 
     def submit_answer(
-        self, quiz_id: str, user_answer: str, is_correct: bool, score: float
+        self,
+        quiz_id: str,
+        user_answer: str,
+        is_correct: bool,
+        score: float,
+        comment: str = "",
     ) -> None:
         now = utcnow_str()
         self._execute(
             """
-            UPDATE quizzes SET user_answer=?, is_correct=?, score=?, answered_at=?
+            UPDATE quizzes SET user_answer=?, is_correct=?, score=?, comment=?, answered_at=?
             WHERE id=?
             """,
-            (user_answer, int(is_correct), score, now, quiz_id),
+            (user_answer, int(is_correct), score, comment or "", now, quiz_id),
         )
+
+    def get_active_mistakes(self, user_id: str, limit: int = 40) -> list[dict]:
+        """返回用户尚未攻克的错题（同一题后续若重做答对，则自动移出错题本）。"""
+        rows = self._fetchall(
+            """
+            SELECT q.id AS quiz_id, q.question_id, q.node_id,
+                   COALESCE(n.title, '') AS node_title,
+                   b.quiz_type, b.question, b.options, b.correct_answer,
+                   b.explanation, b.hint, b.difficulty,
+                   q.user_answer, q.score, q.comment, q.answered_at
+              FROM quizzes q
+              JOIN question_bank b ON b.id = q.question_id
+              LEFT JOIN nodes n ON n.id = q.node_id
+             WHERE q.user_id = ?
+               AND q.answered_at IS NOT NULL
+               AND (q.is_correct = 0 OR COALESCE(q.score, 0) < 0.6)
+               AND q.id = (
+                   SELECT q2.id
+                     FROM quizzes q2
+                    WHERE q2.user_id = q.user_id
+                      AND q2.question_id = q.question_id
+                      AND q2.answered_at IS NOT NULL
+                    ORDER BY q2.answered_at DESC, q2.created_at DESC
+                    LIMIT 1
+               )
+             ORDER BY q.answered_at DESC
+             LIMIT ?
+            """,
+            (user_id, limit),
+        )
+        return [
+            {
+                "quiz_id": r["quiz_id"],
+                "question_id": r["question_id"],
+                "node_id": r["node_id"],
+                "node_title": r["node_title"] or "未命名节点",
+                "quiz_type": r["quiz_type"],
+                "question": r["question"],
+                "options": _loads(r["options"]) if r["options"] else None,
+                "correct_answer": r["correct_answer"],
+                "explanation": r["explanation"] or "",
+                "hint": r["hint"] or "",
+                "difficulty": r["difficulty"] or "medium",
+                "user_answer": r["user_answer"] or "",
+                "score": r["score"],
+                "comment": r["comment"] or "",
+                "answered_at": r["answered_at"],
+            }
+            for r in rows
+        ]
+
+    def mistake_counts_by_node(self, user_id: str) -> dict[str, int]:
+        """按节点统计尚未攻克的错题数（供智能复习排优先级）。"""
+        mistakes = self.get_active_mistakes(user_id, limit=200)
+        counts: dict[str, int] = {}
+        for m in mistakes:
+            nid = m["node_id"]
+            counts[nid] = counts.get(nid, 0) + 1
+        return counts
 
     @staticmethod
     def _row_to_schema(row: dict) -> QuizSchema:
@@ -127,6 +191,7 @@ class QuizRepository(BaseRepository):
             options=_loads(row["options"]) if row["options"] else None,
             correct_answer=row["correct_answer"],
             explanation=row["explanation"] or "",
+            hint=row.get("hint") or "",
             difficulty=row.get("difficulty") or "medium",
             source=row.get("source") or "llm",
             user_answer=row["user_answer"],
@@ -134,6 +199,7 @@ class QuizRepository(BaseRepository):
             if row["is_correct"] is not None
             else None,
             score=row["score"],
+            comment=row.get("comment") or "",
             answered_at=row["answered_at"],
             created_at=row["created_at"],
         )
@@ -157,6 +223,7 @@ class QuestionBankRepository(BaseRepository):
         options: Optional[list[str]],
         correct_answer: str,
         explanation: str = "",
+        hint: str = "",
         source: str = "llm",
         difficulty: str = "medium",
     ) -> Optional[str]:
@@ -194,8 +261,8 @@ class QuestionBankRepository(BaseRepository):
             """
             INSERT OR IGNORE INTO question_bank
               (id, user_id, node_id, source, quiz_type, question, options,
-               correct_answer, explanation, difficulty, created_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?)
+               correct_answer, explanation, hint, difficulty, created_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 bank_id,
@@ -207,6 +274,7 @@ class QuestionBankRepository(BaseRepository):
                 _dumps(options) if options else None,
                 correct_answer,
                 explanation or "",
+                (hint or "").strip()[:300],
                 difficulty,
                 utcnow_str(),
             ),
@@ -293,8 +361,27 @@ class QuestionBankRepository(BaseRepository):
             "options": _loads(row["options"]) if row["options"] else None,
             "correct_answer": row["correct_answer"],
             "explanation": row["explanation"] or "",
+            "hint": row.get("hint") or "",
             "difficulty": row["difficulty"],
             "source": row["source"],
+        }
+
+    def get_by_id(self, bank_id: str) -> Optional[dict]:
+        row = self._fetchone("SELECT * FROM question_bank WHERE id=?", (bank_id,))
+        if not row:
+            return None
+        return {
+            "id": row["id"],
+            "user_id": row["user_id"],
+            "node_id": row["node_id"],
+            "quiz_type": row["quiz_type"],
+            "question": row["question"],
+            "options": _loads(row["options"]) if row["options"] else None,
+            "correct_answer": row["correct_answer"],
+            "explanation": row["explanation"] or "",
+            "hint": row.get("hint") or "",
+            "difficulty": row["difficulty"] or "medium",
+            "source": row["source"] or "llm",
         }
 
     def mark_used(self, bank_id: str) -> None:

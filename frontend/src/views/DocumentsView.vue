@@ -3,9 +3,11 @@
     <!-- Page header -->
     <div class="page-header">
       <div>
-        <h1 class="page-title">文档管理</h1>
+        <h1 class="page-title">资料库</h1>
         <p class="page-subtitle">
-          上传原始材料，Agent 自动提取知识节点，构建你的知识大脑
+          集中管理上传的论文教材与 AI
+          生成的知识卡片、可视化和讲解视频，随时预览或一键进入
+          <span class="nowrap-phrase">1 对 1 学习</span>
         </p>
       </div>
       <div class="header-right">
@@ -67,28 +69,48 @@
       </div>
     </div>
 
-    <!-- Filter tabs -->
-    <div class="filter-tabs">
-      <button
-        v-for="tab in filterTabs"
-        :key="tab.value"
-        class="filter-tab"
-        :class="{ active: activeFilter === tab.value }"
-        @click="activeFilter = tab.value"
-      >
-        {{ tab.label }}
-        <span class="tab-count">{{ tab.count }}</span>
-      </button>
+    <!-- Filter bar: source tabs + type chips -->
+    <div class="filter-bar">
+      <div class="filter-tabs">
+        <button
+          v-for="tab in filterTabs"
+          :key="tab.value"
+          class="filter-tab"
+          :class="{ active: activeFilter === tab.value }"
+          @click="activeFilter = tab.value"
+        >
+          {{ tab.label }}
+          <span class="tab-count">{{ tab.count }}</span>
+        </button>
+      </div>
+      <div v-if="typeFilterChips.length > 1" class="type-filter-chips">
+        <button
+          v-for="chip in typeFilterChips"
+          :key="chip.value"
+          class="type-chip"
+          :class="{ active: activeTypeFilter === chip.value }"
+          @click="activeTypeFilter = chip.value"
+        >
+          {{ chip.label }}
+          <span class="type-chip-count">{{ chip.count }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- Document list -->
     <div class="doc-list">
+      <div v-if="loadingDocs" class="empty-state doc-loading-state">
+        <div class="loading-spinner" />
+        <div class="empty-title">正在加载资料库…</div>
+      </div>
+
       <div
-        v-for="doc in filteredDocs"
+        v-for="doc in visibleDocs"
+        v-else
         :key="doc.id"
         class="doc-card"
         :class="{ selected: selectedDoc?.id === doc.id }"
-        @click="selectDoc(doc)"
+        @click="viewContent(doc)"
       >
         <!-- File icon -->
         <div class="doc-icon" :class="`type-${doc.renderType}`">
@@ -132,6 +154,19 @@
             stroke-width="1.8"
           >
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
+          <!-- video 家族 -->
+          <svg
+            v-else-if="doc.renderType === 'video'"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <rect x="2" y="5" width="14" height="14" rx="2.5" />
+            <polygon points="16 10 22 7 22 17 16 14 16 10" />
           </svg>
           <!-- markdown 家族 -->
           <svg
@@ -178,7 +213,7 @@
 
         <!-- Info -->
         <div class="doc-info">
-          <div class="doc-name">
+          <div class="doc-name" :title="doc.name">
             {{ doc.name }}
           </div>
           <div class="doc-meta">
@@ -285,8 +320,23 @@
         </div>
       </div>
 
+      <!-- Load more for large document libraries -->
+      <div
+        v-if="!loadingDocs && visibleDocs.length < filteredDocs.length"
+        class="doc-load-more"
+      >
+        <button
+          type="button"
+          class="btn btn-ghost"
+          @click="visibleCount += PAGE_SIZE"
+        >
+          加载更多（已显示 {{ visibleDocs.length }} /
+          {{ filteredDocs.length }}）
+        </button>
+      </div>
+
       <!-- Empty state -->
-      <div v-if="filteredDocs.length === 0" class="empty-state">
+      <div v-if="!loadingDocs && filteredDocs.length === 0" class="empty-state">
         <div class="empty-icon">📁</div>
         <div class="empty-title">暂无文档</div>
         <div class="empty-desc">
@@ -435,13 +485,8 @@
       @click.self="showContentModal = false"
     >
       <div
-        class="modal"
-        style="
-          max-width: 800px;
-          max-height: 80vh;
-          display: flex;
-          flex-direction: column;
-        "
+        class="modal modal-wide"
+        style="max-height: 86vh; display: flex; flex-direction: column"
       >
         <div class="modal-header">
           <h3>{{ selectedDoc.name }} - 文档内容</h3>
@@ -462,7 +507,16 @@
         <div class="modal-body" style="overflow-y: auto; flex: 1">
           <!-- 学习建议（issue #1 系列：先告诉用户怎么学） -->
           <div v-if="studyGuide" class="study-guide">
-            <div class="sg-title">📖 这份资料怎么学</div>
+            <div class="sg-head">
+              <div class="sg-title">📖 这份资料怎么学</div>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                @click="startLearningFromDoc(selectedDoc)"
+              >
+                基于此资料开始学习 →
+              </button>
+            </div>
             <div class="sg-row"><b>适合基础</b>{{ studyGuide.basics }}</div>
             <div class="sg-row"><b>学习顺序</b>{{ studyGuide.order }}</div>
             <div class="sg-row">
@@ -516,6 +570,35 @@
             class="doc-preview-viz"
           >
             <VizCard :viz-id="selectedDoc.id" :title="selectedDoc.name" />
+          </div>
+
+          <!-- 个性化讲解视频（explainer_video） -->
+          <div
+            v-else-if="selectedDoc?.renderType === 'video'"
+            class="doc-preview-video"
+          >
+            <video
+              v-if="videoBlobUrl"
+              :src="videoBlobUrl"
+              controls
+              playsinline
+              style="
+                width: 100%;
+                max-height: 520px;
+                border-radius: 10px;
+                background: #07101b;
+              "
+            />
+            <div
+              v-else
+              style="
+                padding: 24px;
+                text-align: center;
+                color: var(--text-secondary);
+              "
+            >
+              视频加载失败，请重试或前往视频学习页查看。
+            </div>
           </div>
 
           <!-- PDF 家族（pdf / pdf_card / chapter_pdf）：pdf.js 渲染 -->
@@ -618,7 +701,7 @@
             </svg>
             重新处理
           </button>
-          <button class="btn btn-secondary" @click="openAddNodeModal">
+          <button class="btn btn-ghost" @click="openAddNodeModal">
             <svg
               width="13"
               height="13"
@@ -646,7 +729,7 @@
               stroke-width="2"
             >
               <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
-              <polyline points="17 8 12 3 7 8" />
+              <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="3" x2="12" y2="15" />
             </svg>
             {{
@@ -830,9 +913,7 @@
           v-for="node in previewNodes"
           :key="node.id"
           class="extracted-node"
-          @click="
-            $router.push({ path: '/knowledge', query: { nodeId: node.id } })
-          "
+          @click="$router.push({ path: '/graph', query: { nodeId: node.id } })"
         >
           <span class="en-emoji">{{ node.emoji }}</span>
           <div class="en-info">
@@ -852,6 +933,13 @@
         </div>
       </div>
       <div class="panel-actions">
+        <button
+          class="btn btn-primary"
+          style="width: 100%; margin-bottom: 8px"
+          @click="startLearningFromDoc(selectedDoc)"
+        >
+          基于此资料开始学习
+        </button>
         <button
           class="btn btn-ghost"
           style="width: 100%"
@@ -884,16 +972,28 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from "vue";
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
+import { useRouter } from "vue-router";
 import { documentApi, nodeApi } from "@/api";
-import { api, BASE_URL, authHeaders } from "@/api/base.js";
+import { api, BASE_URL, authHeaders, fetchAsBlobUrl } from "@/api/base.js";
 import { HtmlCard } from "@/components/HtmlCard";
 import { VizCard } from "@/components/VizCard";
 import { renderMd } from "@/composables/useMarkdown.js";
-import * as pdfjsLib from "pdfjs-dist/webpack.mjs";
+import { loadPdfjs, PDFJS_CMAP_URL } from "@/composables/usePdfjs.js";
 
+const router = useRouter();
 const searchQuery = ref("");
+
+function startLearningFromDoc(doc) {
+  if (!doc) return;
+  const rawTitle = (doc.name || doc.title || "").trim();
+  const cleanTitle = rawTitle.replace(/\.[^/.]+$/, "").trim() || rawTitle;
+  showContentModal.value = false;
+  showNodePanel.value = false;
+  router.push({ path: "/chat", query: { topic: cleanTitle } });
+}
 const activeFilter = ref("all");
+const activeTypeFilter = ref("all");
 const showUpload = ref(false);
 const showNodePanel = ref(false);
 const showContentModal = ref(false);
@@ -960,7 +1060,10 @@ const availableNodes = ref([]);
 const nodeSearchQuery = ref("");
 
 // ── 数据（从后端加载）──────────────────────────────────────────
+const PAGE_SIZE = 40;
 const docs = ref([]);
+const loadingDocs = ref(true);
+const visibleCount = ref(PAGE_SIZE);
 
 // 后端 file_type → 前端渲染家族的映射
 //   pdf       —— 用 pdf.js 渲染
@@ -989,6 +1092,8 @@ const RENDER_TYPE_MAP = {
   chapter_exercises: "markdown",
   chapter_audio: "json",
   chapter_notes: "json",
+  // AI 生成 — 个性化视频学习
+  explainer_video: "video",
 };
 
 // file_type 人读标签
@@ -1008,6 +1113,7 @@ const FILE_TYPE_LABEL = {
   chapter_pdf: "章节讲义",
   chapter_exercises: "章节习题",
   chapter_audio: "章节音频包",
+  explainer_video: "个性化讲解视频",
   chapter_notes: "章节讲解稿",
 };
 
@@ -1023,6 +1129,7 @@ const DOWNLOAD_EXT_MAP = {
   chapter_exercises: "md",
   chapter_audio: "zip",
   chapter_notes: "json",
+  explainer_video: "mp4",
 };
 function cleanFilename(name, fallback = "document") {
   return (
@@ -1041,11 +1148,10 @@ function getDownloadExt(doc) {
 }
 
 function getDisplayName(raw) {
-  const title = raw.title || raw.file_name || raw.id || "document";
+  const title = (raw.title || raw.file_name || raw.id || "document").trim();
   if (raw.source === "uploaded") return title;
-  const ext = getDownloadExt(raw);
-  const base = cleanFilename(title, raw.id || "document");
-  return base.toLowerCase().endsWith(`.${ext}`) ? base : `${base}.${ext}`;
+  const cleaned = title.replace(/\.(html?|mp4|md|json|pdf|zip)$/i, "").trim();
+  return cleaned || title;
 }
 
 function parseDownloadFilename(disposition) {
@@ -1083,11 +1189,14 @@ function adaptDoc(raw) {
 }
 
 async function loadDocs() {
+  loadingDocs.value = true;
   try {
     const raw = await documentApi.getAll();
     docs.value = raw.map(adaptDoc);
   } catch (e) {
     console.warn("文档列表加载失败:", e.message);
+  } finally {
+    loadingDocs.value = false;
   }
 }
 
@@ -1125,6 +1234,27 @@ async function viewNodes(doc) {
 const pdfCanvasRef = ref(null);
 const pdfState = ref({ currentPage: 1, totalPages: 0 });
 let pdfDoc = null;
+let pdfRenderTask = null;
+const videoBlobUrl = ref("");
+
+function releaseDocumentPreviewResources() {
+  if (pdfRenderTask) {
+    try {
+      pdfRenderTask.cancel();
+    } catch {
+      // ignore cancel errors
+    }
+    pdfRenderTask = null;
+  }
+  if (pdfDoc) {
+    pdfDoc.destroy?.().catch(() => {});
+    pdfDoc = null;
+  }
+  if (videoBlobUrl.value) {
+    URL.revokeObjectURL(videoBlobUrl.value);
+    videoBlobUrl.value = "";
+  }
+}
 
 async function viewContent(doc) {
   selectedDoc.value = doc;
@@ -1133,7 +1263,7 @@ async function viewContent(doc) {
   loadingContent.value = true;
   documentContent.value = null;
   rawText.value = "";
-  pdfDoc = null;
+  releaseDocumentPreviewResources();
   pdfState.value = { currentPage: 1, totalPages: 0 };
 
   const renderType = doc.renderType;
@@ -1144,14 +1274,27 @@ async function viewContent(doc) {
     return;
   }
 
+  // explainer_video：带鉴权拉取为 blob URL 原生播放
+  if (renderType === "video") {
+    try {
+      videoBlobUrl.value = await fetchAsBlobUrl(`/api/documents/${doc.id}/raw`);
+    } catch (e) {
+      console.warn("视频加载失败:", e.message);
+    } finally {
+      loadingContent.value = false;
+    }
+    return;
+  }
+
   // pdf 家族：用 pdf.js 渲染
   if (renderType === "pdf") {
     try {
+      const pdfjsLib = await loadPdfjs();
       const pdfUrl = `${BASE_URL}/api/documents/${doc.id}/raw`;
       const pdfDocument = await pdfjsLib.getDocument({
         url: pdfUrl,
         httpHeaders: authHeaders(),
-        cMapUrl: "https://unpkg.com/pdfjs-dist@5.6.205/cmaps/",
+        cMapUrl: PDFJS_CMAP_URL,
         cMapPacked: true,
       }).promise;
       pdfDoc = pdfDocument;
@@ -1203,14 +1346,31 @@ async function viewContent(doc) {
 
 async function renderPdfPage(pageNum) {
   if (!pdfDoc || !pdfCanvasRef.value) return;
+  if (pdfRenderTask) {
+    try {
+      pdfRenderTask.cancel();
+    } catch {
+      // ignore cancel errors
+    }
+    pdfRenderTask = null;
+  }
   const page = await pdfDoc.getPage(pageNum);
   const scale = 1.5;
   const viewport = page.getViewport({ scale });
   const canvas = pdfCanvasRef.value;
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
   canvas.width = viewport.width;
   canvas.height = viewport.height;
-  await page.render({ canvasContext: ctx, viewport }).promise;
+  const task = page.render({ canvasContext: ctx, viewport });
+  pdfRenderTask = task;
+  try {
+    await task.promise;
+  } catch (err) {
+    if (err?.name !== "RenderingCancelledException") throw err;
+  } finally {
+    if (pdfRenderTask === task) pdfRenderTask = null;
+  }
 }
 
 function pdfPrevPage() {
@@ -1294,6 +1454,45 @@ const filterTabs = computed(() => [
   },
 ]);
 
+const typeFilterChips = computed(() => {
+  const base = docs.value.filter((d) => {
+    if (activeFilter.value === "uploaded") return d.source === "uploaded";
+    if (activeFilter.value === "generated") return d.source === "generated";
+    if (activeFilter.value === "processing") return d.status === "processing";
+    return true;
+  });
+  const defs = [
+    { value: "all", label: "全部类型", match: () => true },
+    {
+      value: "video",
+      label: "讲解视频",
+      match: (d) => d.renderType === "video",
+    },
+    {
+      value: "html_card",
+      label: "知识卡片",
+      match: (d) => d.renderType === "html_card",
+    },
+    { value: "viz", label: "交互可视化", match: (d) => d.renderType === "viz" },
+    { value: "pdf", label: "PDF 文档", match: (d) => d.renderType === "pdf" },
+    {
+      value: "notes",
+      label: "笔记与大纲",
+      match: (d) =>
+        d.renderType === "markdown" ||
+        d.renderType === "json" ||
+        d.renderType === "text",
+    },
+  ];
+  return defs
+    .map((def) => ({
+      value: def.value,
+      label: def.label,
+      count: base.filter(def.match).length,
+    }))
+    .filter((item) => item.value === "all" || item.count > 0);
+});
+
 const filteredDocs = computed(() => {
   let result = docs.value;
   if (activeFilter.value === "uploaded")
@@ -1302,11 +1501,35 @@ const filteredDocs = computed(() => {
     result = result.filter((d) => d.source === "generated");
   else if (activeFilter.value === "processing")
     result = result.filter((d) => d.status === "processing");
+  if (activeTypeFilter.value !== "all") {
+    if (activeTypeFilter.value === "notes") {
+      result = result.filter((d) =>
+        ["markdown", "json", "text"].includes(d.renderType),
+      );
+    } else {
+      result = result.filter((d) => d.renderType === activeTypeFilter.value);
+    }
+  }
   if (searchQuery.value) {
     const q = searchQuery.value.toLowerCase();
-    result = result.filter((d) => d.name.toLowerCase().includes(q));
+    result = result.filter(
+      (d) =>
+        d.name.toLowerCase().includes(q) ||
+        (d.typeLabel || "").toLowerCase().includes(q),
+    );
   }
   return result;
+});
+
+const visibleDocs = computed(() =>
+  filteredDocs.value.slice(0, visibleCount.value),
+);
+
+watch([activeFilter, activeTypeFilter, searchQuery], () => {
+  visibleCount.value = PAGE_SIZE;
+});
+watch(activeFilter, () => {
+  activeTypeFilter.value = "all";
 });
 
 const processedCount = computed(
@@ -1320,12 +1543,6 @@ const totalExtractedNodes = computed(() => {
   docs.value.forEach((d) => d.extracted_node_ids?.forEach((id) => ids.add(id)));
   return ids.size;
 });
-
-function selectDoc(doc) {
-  selectedDoc.value = doc;
-  if (typeof loadStudyGuide === "function") loadStudyGuide(doc.id);
-  showNodePanel.value = false;
-}
 
 async function deleteDoc(doc) {
   try {
@@ -1469,6 +1686,10 @@ async function addNodeToDocument() {
     console.warn("添加节点失败:", e.message);
   }
 }
+
+onUnmounted(() => {
+  releaseDocumentPreviewResources();
+});
 </script>
 
 <style scoped>
@@ -1485,10 +1706,53 @@ async function addNodeToDocument() {
   font-size: 16px;
 }
 
-/* Filter tabs */
+/* Filter bar & tabs */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
 .filter-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+}
+.type-filter-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+.type-chip:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+.type-chip.active {
+  background: var(--brand-dim);
+  border-color: rgba(99, 102, 241, 0.35);
+  color: var(--brand-light);
+}
+.type-chip-count {
+  font-size: 10px;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
 }
 .filter-tab {
   display: flex;
@@ -1577,6 +1841,10 @@ async function addNodeToDocument() {
 .doc-icon.type-viz {
   background: rgba(168, 85, 247, 0.12);
   color: #c084fc;
+}
+.doc-icon.type-video {
+  background: rgba(14, 165, 233, 0.14);
+  color: #38bdf8;
 }
 .doc-icon.type-json {
   background: rgba(234, 179, 8, 0.1);
@@ -1746,10 +2014,11 @@ async function addNodeToDocument() {
   display: flex;
   gap: 4px;
   flex-shrink: 0;
-  opacity: 0;
+  opacity: 0.68;
   transition: var(--transition);
 }
-.doc-card:hover .doc-actions {
+.doc-card:hover .doc-actions,
+.doc-card.selected .doc-actions {
   opacity: 1;
 }
 
@@ -1794,9 +2063,12 @@ async function addNodeToDocument() {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  width: 480px;
+  width: min(480px, 92vw);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
+}
+.modal.modal-wide {
+  width: min(860px, 92vw);
 }
 .modal-header {
   display: flex;
@@ -1814,9 +2086,16 @@ async function addNodeToDocument() {
   margin-bottom: 14px;
   font-size: 13px;
 }
+.sg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
 .sg-title {
   font-weight: 700;
-  margin-bottom: 8px;
   font-size: 14px;
 }
 .sg-row {
@@ -2419,5 +2698,20 @@ async function addNodeToDocument() {
 .empty-nodes .empty-desc {
   font-size: 12px;
   color: var(--text-dim);
+}
+
+.nowrap-phrase {
+  white-space: nowrap;
+}
+
+.doc-loading-state {
+  gap: 12px;
+  padding: 48px 20px;
+}
+
+.doc-load-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 8px;
 }
 </style>

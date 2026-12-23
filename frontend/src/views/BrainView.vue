@@ -24,11 +24,7 @@
     <header>
       <p>WESMARTFLOW · PERSONAL KNOWLEDGE CORTEX</p>
       <h1>我的知识大脑</h1>
-      <span>{{
-        mapSource
-          ? "正在根据你的学习证据生成知识地图。"
-          : "每一次理解，都会在这里留下微光。"
-      }}</span>
+      <span>{{ headerSubtitle }}</span>
     </header>
     <div class="stats">
       <span
@@ -45,9 +41,71 @@
         class="frontier-stat"
         @click="selectConcept(frontierNodes[0])"
       >
-        <b>{{ frontierNodes.length }}</b
-        >适合开启
+        <b>{{ frontierNodes.length }}</b>适合开启
       </button>
+      <button
+        type="button"
+        class="quiz-stat"
+        title="针对知识节点刷题检验掌握度"
+        @click="$router.push('/quiz')"
+      >
+        <b>刷题</b>巩固检验
+      </button>
+    </div>
+    <div v-if="nodes.length" class="brain-search">
+      <div class="brain-search-box">
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="搜索知识粒子…"
+          aria-label="搜索知识粒子"
+          @focus="searchFocused = true"
+          @blur="onSearchBlur"
+          @keydown.enter.prevent="selectFirstSearchMatch"
+          @keydown.esc="closeSearch"
+        />
+        <button
+          v-if="searchQuery"
+          type="button"
+          class="brain-search-clear"
+          aria-label="清空搜索"
+          @mousedown.prevent="clearSearch"
+        >
+          ×
+        </button>
+      </div>
+      <div
+        v-if="searchFocused && searchQuery.trim()"
+        class="brain-search-results"
+        role="listbox"
+      >
+        <button
+          v-for="item in searchResults"
+          :key="item.id"
+          type="button"
+          class="brain-search-item"
+          @mousedown.prevent="pickSearchResult(item)"
+        >
+          <i :style="{ background: zone(item).color }" />
+          <span class="brain-search-title">{{ item.title }}</span>
+          <small>{{ zone(item).name }}</small>
+        </button>
+        <div v-if="!searchResults.length" class="brain-search-empty">
+          未找到匹配的知识粒子
+        </div>
+      </div>
     </div>
     <nav>
       <button
@@ -221,8 +279,9 @@
                     type="button"
                     @click="selectConcept(related)"
                   >
-                    <span>{{ relationLabel(node, related.id) }}</span
-                    >{{ related.title }}
+                    <span>{{ relationLabel(node, related.id) }}</span>{{
+                      related.title
+                    }}
                   </button>
                 </div>
               </section>
@@ -242,7 +301,12 @@
       <strong>✦</strong>
       <h2>你的知识大脑正在等待第一束光</h2>
       <p>开始一次学习或探索，理解过的知识会在这里逐渐形成连接。</p>
-      <button @click="$router.push('/explore')">去探索</button>
+      <div class="empty-actions">
+        <button @click="$router.push('/chat')">开始学习</button>
+        <button class="empty-secondary" @click="$router.push('/discover')">
+          逛逛发现
+        </button>
+      </div>
     </section>
     <div v-if="loading" class="loading">✦ 正在唤醒知识大脑</div>
   </div>
@@ -266,7 +330,9 @@ const router = useRouter(),
   selectedEvidence = ref(null),
   detailLoading = ref(false),
   detailExpanded = ref(true),
-  zoomPercent = ref(100);
+  zoomPercent = ref(100),
+  searchQuery = ref(""),
+  searchFocused = ref(false);
 const regions = [
   {
     id: "reason",
@@ -402,7 +468,62 @@ const counts = computed(() => {
     );
     return s.size;
   }),
-  frontierNodes = computed(() => nodes.value.filter((n) => n.is_frontier));
+  frontierNodes = computed(() => nodes.value.filter((n) => n.is_frontier)),
+  headerSubtitle = computed(() => {
+    if (loading.value) return "正在根据你的学习证据唤醒知识地图…";
+    if (nodes.value.length) {
+      return `已点亮 ${lit.value} / ${nodes.value.length} 个知识粒子 · 点击任意粒子深入探索`;
+    }
+    return "每一次理解，都会在这里留下微光。";
+  }),
+  searchResults = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    if (!q) return [];
+    const scored = [];
+    for (const node of nodes.value) {
+      const title = String(node.title || "").toLowerCase();
+      const desc = String(node.description || "").toLowerCase();
+      const tags = (node.tags || []).join(" ").toLowerCase();
+      let rank = 0;
+      if (title === q) rank = 4;
+      else if (title.startsWith(q)) rank = 3;
+      else if (title.includes(q)) rank = 2;
+      else if (desc.includes(q) || tags.includes(q)) rank = 1;
+      if (rank > 0) scored.push({ node, rank });
+    }
+    scored.sort(
+      (a, b) =>
+        b.rank - a.rank ||
+        (b.node.mastery_level || 0) - (a.node.mastery_level || 0) ||
+        a.node.title.localeCompare(b.node.title, "zh"),
+    );
+    return scored.slice(0, 8).map((item) => item.node);
+  });
+let searchBlurTimer = null;
+function onSearchBlur() {
+  clearTimeout(searchBlurTimer);
+  searchBlurTimer = setTimeout(() => {
+    searchFocused.value = false;
+  }, 150);
+}
+function clearSearch() {
+  searchQuery.value = "";
+  searchFocused.value = false;
+}
+function closeSearch() {
+  searchFocused.value = false;
+}
+function pickSearchResult(node) {
+  clearTimeout(searchBlurTimer);
+  searchFocused.value = false;
+  searchQuery.value = node.title;
+  selectConcept(node);
+}
+function selectFirstSearchMatch() {
+  if (searchResults.value.length) {
+    pickSearchResult(searchResults.value[0]);
+  }
+}
 function asList(value) {
   if (Array.isArray(value)) return value;
   if (value && Array.isArray(value.items)) return value.items;
@@ -575,6 +696,11 @@ function normalizeBrainMap(payload) {
 function hash(v) {
   let h = 2166136261;
   for (const c of String(v)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h ^= h >>> 16;
+  h = Math.imul(h, 2246822507);
+  h ^= h >>> 13;
+  h = Math.imul(h, 3266489909);
+  h ^= h >>> 16;
   return (h >>> 0) / 4294967295;
 }
 function pointInZone(z, seed, spread = 0.75) {
@@ -937,39 +1063,58 @@ function regions3d() {
   });
 }
 function addNode(n) {
-  const p = point(n),
-    z = zone(n),
+  const z = zone(n),
+    zoneCount = counts.value[z.id] || 1,
+    spread = zoneCount > 80 ? 0.96 : zoneCount > 45 ? 0.86 : 0.75,
+    densityScale =
+      zoneCount > 45 ? Math.max(0.42, Math.sqrt(45 / zoneCount)) : 1,
+    p = point(n, spread),
     isFrontier = !!n.is_frontier,
     color = isFrontier ? "#ffe39a" : z.color,
+    haloScaleFactor = isFrontier ? 1 : 0.52 + 0.48 * densityScale,
+    haloOpacityFactor = isFrontier ? 1 : 0.4 + 0.6 * densityScale,
+    coreScaleFactor = isFrontier ? 1 : 0.72 + 0.28 * densityScale,
+    baseHaloOpacity = isFrontier
+      ? 0.82
+      : (0.25 + (n.mastery_level || 0) * 0.58) * haloOpacityFactor,
+    baseCoreOpacity = isFrontier ? 0.95 : 0.44 + (n.mastery_level || 0) * 0.5,
     g = new THREE.Group();
   g.position.copy(p);
-  g.userData = { n, home: p.clone(), phase: hash(n.id + "p") * 6.28 };
+  g.userData = {
+    n,
+    home: p.clone(),
+    phase: hash(n.id + "p") * 6.28,
+    baseHaloOpacity,
+    baseCoreOpacity,
+  };
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: glow,
       color,
       transparent: true,
-      opacity: isFrontier ? 0.82 : 0.26 + (n.mastery_level || 0) * 0.62,
+      opacity: baseHaloOpacity,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),
   );
   halo.scale.setScalar(
-    (isFrontier ? 0.82 : 0.46) +
-      (n.mastery_level || 0) * (isFrontier ? 0.36 : 0.78),
+    ((isFrontier ? 0.82 : 0.46) +
+      (n.mastery_level || 0) * (isFrontier ? 0.36 : 0.78)) *
+      haloScaleFactor,
   );
   g.add(halo);
   const core = new THREE.Mesh(
     new THREE.SphereGeometry(
-      (isFrontier ? 0.105 : 0.052) +
-        (n.mastery_level || 0) * (isFrontier ? 0.08 : 0.12),
+      ((isFrontier ? 0.105 : 0.052) +
+        (n.mastery_level || 0) * (isFrontier ? 0.08 : 0.12)) *
+        coreScaleFactor,
       18,
       18,
     ),
     new THREE.MeshBasicMaterial({
       color,
       transparent: true,
-      opacity: isFrontier ? 0.96 : 0.48 + (n.mastery_level || 0) * 0.5,
+      opacity: baseCoreOpacity,
     }),
   );
   core.userData.g = g;
@@ -1189,7 +1334,10 @@ function focusRegion(id) {
 function updateZoom() {
   if (!camera || !controls) return;
   const distance = camera.position.distanceTo(controls.target);
-  zoomPercent.value = Math.round((defaultDistance / distance) * 100);
+  const nextPct = Math.round((defaultDistance / distance) * 100);
+  if (zoomPercent.value !== nextPct) {
+    zoomPercent.value = nextPct;
+  }
   const fade = Math.max(0.045, Math.min(1, (distance - 1.8) / 5.8));
   cortexMaterials.forEach(([material, opacity]) => {
     material.opacity = opacity * fade;
@@ -1264,7 +1412,7 @@ async function selectConcept(node) {
   );
   selectedDetail.value = null;
   selectedEvidence.value = null;
-  detailLoading.value = false;
+  detailLoading.value = true;
   try {
     const [detail, evidence] = await Promise.all([
       nodeApi.getById(node.id),
@@ -1315,7 +1463,22 @@ function learn() {
 
   router.push({ path: "/chat", query: { topic: selected.value.title } });
 }
+function onBrainVisibilityChange() {
+  if (document.hidden) {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  } else if (!raf && renderer && scene && camera) {
+    loop();
+  }
+}
+
 function loop(t = 0) {
+  if (document.hidden) {
+    raf = 0;
+    return;
+  }
   raf = requestAnimationFrame(loop);
   if (focusState) {
     controls.target.lerp(focusState.target, 0.11);
@@ -1328,13 +1491,14 @@ function loop(t = 0) {
   }
   controls.update();
   updateZoom();
-  Object.entries(volumes).forEach(([id, g]) => {
+  for (const id in volumes) {
+    const g = volumes[id];
     const show = !active.value || active.value === id;
     g.scale.setScalar(show ? 1 : 0.52);
     g.userData.mist.material.opacity = show ? 0.12 : 0.008;
     g.userData.motes.material.opacity = show ? 0.3 : 0.018;
     g.rotation.y = Math.sin(t * 0.0003 + g.userData.phase) * 0.07;
-  });
+  }
   pulses.forEach((p) => {
     const u = (p.offset + t * 0.000055 * p.speed * 60) % 1;
     p.core.position.copy(p.curve.getPointAt(u));
@@ -1364,16 +1528,12 @@ function loop(t = 0) {
     g.children[0].material.opacity = sel
       ? 1
       : show
-        ? frontier
-          ? 0.82
-          : 0.25 + (n.mastery_level || 0) * 0.58
-        : 0.025;
+        ? g.userData.baseHaloOpacity
+        : 0.02;
     g.children[1].material.opacity = sel
       ? 1
       : show
-        ? frontier
-          ? 0.95
-          : 0.42 + (n.mastery_level || 0) * 0.52
+        ? g.userData.baseCoreOpacity
         : 0.06;
     if (frontier && g.children[2]) {
       g.children[2].position.y =
@@ -1397,6 +1557,7 @@ onMounted(async () => {
     interactions();
     ro = new ResizeObserver(() => resize());
     ro.observe(host.value);
+    document.addEventListener("visibilitychange", onBrainVisibilityChange);
     requestAnimationFrame(() => resize(true));
     loop();
   } catch (e) {
@@ -1406,8 +1567,29 @@ onMounted(async () => {
   }
 });
 onBeforeUnmount(() => {
-  cancelAnimationFrame(raf);
+  clearTimeout(searchBlurTimer);
+  document.removeEventListener("visibilitychange", onBrainVisibilityChange);
+  if (raf) cancelAnimationFrame(raf);
+  raf = 0;
+  if (host.value?.timer) {
+    clearTimeout(host.value.timer);
+    host.value.timer = null;
+  }
   ro?.disconnect();
+  if (scene) {
+    scene.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose?.();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material)
+          ? obj.material
+          : [obj.material];
+        mats.forEach((m) => {
+          m.map?.dispose?.();
+          m.dispose?.();
+        });
+      }
+    });
+  }
   controls?.dispose();
   renderer?.dispose();
   glow?.dispose();
@@ -1509,14 +1691,40 @@ header span {
   top: 36px;
   right: 42px;
   display: flex;
-  gap: 26px;
-  padding: 13px 18px;
+  gap: 20px;
+  padding: 12px 16px;
   border: 1px solid rgb(163 202 255 / 20%);
   border-radius: 16px;
   background: rgb(4 13 31 / 56%);
   backdrop-filter: blur(16px);
   color: #9eafcd;
   font-size: 11px;
+  white-space: nowrap;
+}
+.quiz-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid rgb(129 140 248 / 34%);
+  border-radius: 10px;
+  background: rgb(99 102 241 / 16%);
+  color: #c7d2fe;
+  font: inherit;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.quiz-stat:hover {
+  background: rgb(99 102 241 / 28%);
+  border-color: rgb(165 180 252 / 55%);
+  color: #fff;
+}
+.quiz-stat b {
+  display: block;
+  margin-bottom: 1px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
 }
 .stats b {
   display: block;
@@ -1548,10 +1756,116 @@ header span {
   font-size: 12px !important;
   line-height: 1.55 !important;
 }
+.brain-search {
+  position: absolute;
+  z-index: 8;
+  top: 162px;
+  left: 42px;
+  width: 214px;
+}
+.brain-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgb(163 202 255 / 22%);
+  border-radius: 10px;
+  background: rgb(4 13 31 / 64%);
+  backdrop-filter: blur(14px);
+  color: #9bb4d8;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.brain-search-box:focus-within {
+  border-color: rgb(143 185 255 / 55%);
+  box-shadow: 0 0 0 3px rgb(110 158 255 / 14%);
+  color: #dbe8ff;
+}
+.brain-search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #eff5ff;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.brain-search-box input::placeholder {
+  color: #7c93b8;
+}
+.brain-search-clear {
+  border: 0;
+  background: transparent;
+  color: #8ea7cc;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.brain-search-clear:hover {
+  color: #eff5ff;
+}
+.brain-search-results {
+  margin-top: 6px;
+  padding: 5px;
+  border: 1px solid rgb(163 202 255 / 24%);
+  border-radius: 12px;
+  background: rgb(6 17 40 / 92%);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 48%);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.brain-search-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #dbe8ff;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.brain-search-item:hover {
+  background: rgb(123 160 227 / 18%);
+}
+.brain-search-item i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.brain-search-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brain-search-item small {
+  flex-shrink: 0;
+  color: #88a0c4;
+  font-size: 10px;
+}
+.brain-search-empty {
+  padding: 10px 8px;
+  color: #88a0c4;
+  font-size: 11px;
+  text-align: center;
+}
 nav {
   position: absolute;
   z-index: 4;
-  top: 182px;
+  top: 212px;
   left: 42px;
   display: grid;
   gap: 5px;
@@ -1642,21 +1956,27 @@ nav b {
 .region-drawer {
   position: fixed;
   z-index: 1000;
-  top: 181px;
-  right: 42px;
+  top: 176px;
+  right: 36px;
   width: 348px;
-  max-height: calc(100% - 220px);
-  padding: 23px 17px 17px;
+  max-height: calc(100vh - 245px);
+  padding: 21px 17px 17px;
   border: 1px solid rgb(193 219 255 / 30%);
   border-radius: 18px;
   background: linear-gradient(145deg, rgb(22 46 88 / 96%), rgb(4 13 31 / 97%));
   box-shadow: 0 28px 75px rgb(0 0 0 / 52%);
   backdrop-filter: blur(22px);
-  overflow: auto;
+  overflow: hidden;
 }
 .region-drawer {
-  display: block !important;
+  display: flex !important;
+  flex-direction: column;
   visibility: visible !important;
+}
+.region-drawer > small,
+.region-drawer > h2,
+.region-drawer > p {
+  flex-shrink: 0;
 }
 .region-drawer > small {
   font-size: 10px;
@@ -1693,10 +2013,16 @@ nav b {
   background: rgb(125 164 232 / 25%);
 }
 .region-node-list {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 7px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 3px;
 }
 .region-node-item {
+  flex-shrink: 0;
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -2100,10 +2426,21 @@ nav b {
   font-size: 13px;
   line-height: 1.6;
 }
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
 .empty button {
   width: auto;
-  margin-top: 8px;
-  padding: 10px 17px;
+  margin-top: 0;
+  padding: 10px 18px;
+}
+.empty .empty-secondary {
+  background: rgb(15 28 56 / 65%);
+  border: 1px solid rgb(163 202 255 / 28%);
+  color: #c8d8f8;
 }
 .loading {
   position: absolute;
@@ -2113,6 +2450,62 @@ nav b {
   transform: translate(-50%, -50%);
   color: #b9c9ea;
   font-size: 13px;
+}
+@media (max-width: 1320px) {
+  header {
+    left: 24px;
+    top: 24px;
+    max-width: calc(100% - 450px);
+  }
+  header p {
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  h1 {
+    font-size: 26px;
+  }
+  header span {
+    font-size: 13px;
+  }
+  .stats {
+    top: 24px;
+    right: 24px;
+    gap: 14px;
+    padding: 10px 14px;
+  }
+  .stats b {
+    font-size: 16px;
+  }
+  .zoom-controls {
+    top: 108px;
+    right: 24px;
+  }
+  .brain-search {
+    left: 24px;
+    top: 142px;
+  }
+  nav {
+    left: 24px;
+    top: 194px;
+  }
+  .legend {
+    left: 24px;
+    bottom: 24px;
+  }
+  .hint {
+    right: 24px;
+    bottom: 24px;
+  }
+  .caption {
+    bottom: 23px;
+  }
+}
+@media (max-width: 1180px) {
+  .caption {
+    display: none;
+  }
 }
 @media (max-width: 800px) {
   .brain-page {
@@ -2135,6 +2528,12 @@ nav b {
     top: auto;
     right: 14px;
     bottom: 94px;
+  }
+  .brain-search {
+    top: 112px;
+    left: 20px;
+    width: calc(100% - 40px);
+    max-width: 280px;
   }
   nav {
     top: auto;

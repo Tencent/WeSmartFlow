@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -9,7 +10,7 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import {
   examplesDir,
   getBuildableTopics,
@@ -22,6 +23,36 @@ const publicDir = resolve(projectDir, "frontend/public");
 const stagingRoot = resolveChildPath(publicDir, ".examples-staging", "stagingRoot");
 const onlyIndex = process.argv.indexOf("--only");
 const onlyId = onlyIndex >= 0 ? process.argv[onlyIndex + 1] : null;
+const forceRebuild =
+  process.argv.includes("--force") ||
+  process.env.WESMARTFLOW_FORCE_REBUILD_EXAMPLES === "1";
+
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".vite", ".cache"]);
+
+function computeSourceFingerprint(packageDir, extraFiles) {
+  const entries = [];
+  function walk(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      const full = resolve(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile()) {
+        const st = statSync(full);
+        entries.push(`${relative(packageDir, full)}:${st.size}:${Math.trunc(st.mtimeMs)}`);
+      }
+    }
+  }
+  walk(packageDir);
+  for (const extra of extraFiles) {
+    if (existsSync(extra)) {
+      const st = statSync(extra);
+      entries.push(`__extra__:${relative(projectDir, extra)}:${st.size}:${Math.trunc(st.mtimeMs)}`);
+    }
+  }
+  entries.sort();
+  return createHash("sha256").update(entries.join("\n")).digest("hex");
+}
 
 function fail(message) {
   console.error(`[explore] ${message}`);
@@ -76,6 +107,24 @@ for (const topic of buildableTopics) {
   }
 
   const publicPath = `/${topic.build.outputDir.replace(/^\/+|\/+$/g, "")}/`;
+  const stampPath = resolve(outputDir, ".build-stamp.json");
+  const existingEntry = resolve(outputDir, topic.build.entryFile);
+  const fingerprint = computeSourceFingerprint(packageDir, [
+    resolve(examplesDir, "build.mjs"),
+    resolve(examplesDir, "explore-catalog.json"),
+  ]);
+  if (!forceRebuild && existsSync(existingEntry) && existsSync(stampPath)) {
+    try {
+      const prev = JSON.parse(readFileSync(stampPath, "utf8"));
+      if (prev.fingerprint === fingerprint && prev.publicPath === publicPath) {
+        console.log(`[explore] 复用缓存 ${topic.title} -> ${publicPath}`);
+        continue;
+      }
+    } catch {
+      // 缓存损坏时回退到正常构建
+    }
+  }
+
   console.log(`[explore] 构建 ${topic.title} -> ${publicPath}`);
 
   const result = spawnSync(npmCommand, ["run", topic.build.script], {
@@ -123,6 +172,10 @@ for (const topic of buildableTopics) {
     }
   }
   injectAuth(stagingDir);
+  writeFileSync(
+    resolve(stagingDir, ".build-stamp.json"),
+    JSON.stringify({ fingerprint, publicPath, builtAt: new Date().toISOString() }, null, 2),
+  );
   mkdirSync(dirname(outputDir), { recursive: true });
   rmSync(outputDir, { recursive: true, force: true });
   renameSync(stagingDir, outputDir);

@@ -47,7 +47,7 @@ const errorMsg = ref("");
 const rewardFlow = sessionStorage.getItem("github-oauth-purpose") === "reward";
 
 function goLogin() {
-  router.replace(rewardFlow ? "/settings" : "/login");
+  router.replace(rewardFlow ? "/account" : "/login");
 }
 
 onMounted(async () => {
@@ -69,7 +69,7 @@ onMounted(async () => {
       );
     }
     if (!rewardFlow) setAuth(res);
-    router.replace(rewardFlow ? "/settings" : "/chat");
+    router.replace(rewardFlow ? "/account" : "/chat");
   } catch (e) {
     errorMsg.value = e.message || "GitHub 登录失败，请重试";
     loading.value = false;

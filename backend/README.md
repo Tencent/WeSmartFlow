@@ -31,8 +31,11 @@ backend/
 | --- | --- |
 | Python 3.10+ | 后端与 Agent 运行时 |
 | Node.js 24+ | 前端构建与 ESLint；`environment.yml` 当前安装 Node.js 25 |
-| 前端开发依赖 | 后端可视化校验会调用 ESLint 并读取其配置 |
-| Playwright + Chromium | EduViz 浏览器检查、WeClaw 卡片截图 |
+| 前端开发依赖 | 后端可视化校验会调用 ESLint；视频 agent 用其中的 acorn 校验画面代码（后端机器上必须安装） |
+| Playwright + Chromium | EduViz 浏览器检查、WeClaw 卡片截图、程序作图、视频镜头渲染 |
+| ffmpeg + ffprobe | 讲解视频编码与导出（`imageio-ffmpeg` 不带 ffprobe） |
+| 中文字体（Linux：fonts-noto-cjk） | 视频画面、程序作图与卡片截图中的中文 |
+| 选题数据源 | 可选，每日课程的选题来源，需返回 `/api/items`（格式见主 README），本仓库不含实现 |
 | XeLaTeX、latexmk、SimplePlus Beamer | 可选，用于 PDF 课件生成 |
 
 ## 安装与启动
@@ -43,6 +46,7 @@ backend/
 python -m pip install -r backend/requirements.txt
 npm --prefix frontend install --include=dev
 python -m playwright install chromium
+python backend/scripts/check_deps.py   # 依赖自检
 # 首次安装时创建根目录 .env，填写模型与登录配置
 cp backend/.env.example .env
 ```
@@ -55,6 +59,50 @@ python main.py
 ```
 
 默认端口为 `8080`，`GET /health` 用于检查服务是否可访问。配置从仓库根目录 `.env` 加载。可选的 LaTeX 安装命令见[主 README](../README.md#启用沉浸式-pdf-课件可选)。
+
+### Linux 安装与自检
+
+以下系统包命令适用于 Ubuntu 和 Debian。容器部署时，把系统包、浏览器和字体装进实际运行后端的镜像。
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git git-lfs curl fontconfig fonts-noto-cjk lsof
+git lfs install
+git lfs pull
+```
+
+在仓库根目录执行下面的命令。`environment.yml` 统一安装 Python、Node.js、FFmpeg 和后端 Python 包，环境名与 `start.sh` 一致。已有环境时，运行 `conda env update -n edu-agent -f environment.yml`，再重新激活。
+
+```bash
+conda env create -f environment.yml
+conda activate edu-agent
+(cd frontend && npm ci --include=dev)
+python -m playwright install --with-deps chromium
+```
+
+在最终运行后端的账号下执行 Playwright 安装。安装系统库需要管理员权限，浏览器应能从服务账号的缓存目录读取。将前端和后端分开部署时，后端也要安装 `frontend/node_modules`，供源代码检查使用。需要在本机启动或构建前端时，另安装示例依赖。[Playwright 浏览器安装](https://playwright.dev/python/docs/browsers)
+
+```bash
+for manifest in examples/*/package-lock.json; do
+  (cd "$(dirname "$manifest")" && npm ci --include=dev) || exit 1
+done
+```
+
+首次部署按上文创建并填写仓库根目录的 `.env`。每日课程选题需要能访问 `HOTBOARD_BASE_URL` 的 `/api/items`。AI 数学选题需要访问 arXiv。视频 Agent 的模型网关需要提供所配置的模型，图片审查模型还要能接收图片。登录、语音合成和可选检索源按实际启用功能配置。
+
+用与后端服务相同的账号、Python 和环境变量运行自检。自检会启动无头 Chromium，用 `ffmpeg` 编码测试 MP4，再用 `ffprobe` 读取它。
+
+```bash
+python -m pip check
+python backend/scripts/check_deps.py
+```
+
+如果自检报告找不到 `ffprobe`，激活 `edu-agent` 后运行 `"$CONDA_PREFIX/bin/ffprobe" -version`。找不到时按上文更新 Conda 环境。systemd 或容器启动时，把 `edu-agent` 的 `bin` 目录放在服务 `PATH` 的前面。也可以在根目录 `.env` 里将 `FFPROBE_BIN` 设为该环境中 `ffprobe` 的绝对路径。修改后重启后端，再在管理后台从断点续跑。Python 包 `imageio-ffmpeg` 提供备用编码器，成片校验需要 `ffprobe`。
+
+```bash
+# 可用于 systemd 或容器的启动命令，在仓库的 backend/ 目录执行
+conda run --no-capture-output -n edu-agent sh -c 'export PATH="$CONDA_PREFIX/bin:$PATH"; exec python main.py'
+```
 
 ## 内容生成工具
 

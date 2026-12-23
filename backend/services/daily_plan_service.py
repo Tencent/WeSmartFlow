@@ -109,10 +109,31 @@ class DailyPlanService:
     async def _generate(self, user_id: str) -> dict:
         all_nodes = self.node_repo.get_all(user_id)
         due_nodes = self.node_repo.get_due_today(user_id)
-        weak_nodes = sorted(
-            [n for n in all_nodes if n.mastery_level < 0.4],
+        from services.mastery_state import (
+            classify_node_mastery,
+            fetch_assessed_node_ids,
+            format_node_mastery_label,
+        )
+
+        assessed_ids = fetch_assessed_node_ids(user_id)
+        verified_weak = sorted(
+            [
+                n
+                for n in all_nodes
+                if classify_node_mastery(n, assessed_node_ids=assessed_ids)
+                == "verified_weak"
+            ],
             key=lambda n: n.mastery_level,
         )[:5]
+        if verified_weak:
+            weak_nodes = verified_weak
+        else:
+            weak_nodes = [
+                n
+                for n in all_nodes
+                if classify_node_mastery(n, assessed_node_ids=assessed_ids)
+                == "unassessed"
+            ][:5]
         recent_sessions = self.session_repo.get_all(user_id, limit=3)
 
         if len(all_nodes) < self._MIN_NODES:
@@ -121,9 +142,8 @@ class DailyPlanService:
 
         def fmt_node(n):
             tag = n.tags[0] if n.tags else "未分类"
-            return (
-                f"  - [{n.id}] {n.title}（{tag}，掌握度 {int(n.mastery_level * 100)}%）"
-            )
+            label = format_node_mastery_label(n, assessed_node_ids=assessed_ids)
+            return f"  - [{n.id}] {n.title}（{tag}，{label}）"
 
         due_text = "\n".join(fmt_node(n) for n in due_nodes[:8]) or "  （暂无）"
         weak_text = "\n".join(fmt_node(n) for n in weak_nodes) or "  （暂无）"

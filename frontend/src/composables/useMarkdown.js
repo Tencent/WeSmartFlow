@@ -365,8 +365,8 @@ function sanitizeMathExpr(expr) {
  * 此外会先调用 autoWrapBareLatex 给"裸 LaTeX"补上 $...$，
  * 兼容 LLM 偶尔忘记加 $ 的情况。
  */
-export function renderLatex(text) {
-  if (!text) return "";
+function extractLatexPlaceholders(text) {
+  if (!text) return { text: "", placeholders: [] };
 
   // 0. 先把裸 LaTeX 自动包裹 $...$
   text = autoWrapBareLatex(text);
@@ -440,57 +440,135 @@ export function renderLatex(text) {
     },
   );
 
-  // 5. 还原占位符
-  for (let i = 0; i < placeholders.length; i++) {
+  // 5. 兜底排版：LLM 偶尔不加 `$...$` 直接输出 e^{-s}、Σ_{n≥1}、Σ_p、Π_p、(1-p^{-s})^{-1}、1^+ 等裸上下标。
+  // 跳过代码块、行内代码、URL 与已生成的 KaTeX 占位符，仅做最小化安全的 <sup>/<sub> 排版。
+  if (/[_^]/.test(result)) {
+    const protectedChunks = [];
+    const shield = (s) => {
+      const idx = protectedChunks.length;
+      protectedChunks.push(s);
+      return `xxMDRAWPROTECT${idx}xxEND`;
+    };
+    const escHtml = (s) =>
+      String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+    result = result
+      .replace(/```[\s\S]*?```/g, shield)
+      .replace(/`[^`\n]+`/g, shield)
+      .replace(/https?:\/\/[^\s<>()]+/g, shield)
+      .replace(/xxKATEXPLACEHOLDER\d+xxKATEXEND/g, shield);
+
+    // 花括号上下标：e^{-s}、e^{-4s²/π}、∑_{n≥1}、(1-1/p)^{-1}
     result = result.replace(
+      /([A-Za-z0-9)\]}πΣΠ∑∏ζσρβγ∫²³])\^\{([^{}\n]{1,28})\}/g,
+      (_, base, sup) => `${base}${hold(`<sup>${escHtml(sup)}</sup>`)}`,
+    );
+    result = result.replace(
+      /([A-Za-z0-9)\]}πΣΠ∑∏ζσρβγ∫])_\{([^{}\n]{1,28})\}/g,
+      (_, base, sub) => `${base}${hold(`<sub>${escHtml(sub)}</sub>`)}`,
+    );
+    // 希腊字母/求积求和符后的单字符下标：Σ_p、∑_p、Π_p、∏_p、Σ_ρ（不碰普通 snake_case 标识符）
+    result = result.replace(
+      /([ΣΠ∑∏∫ζπσραβγλωθφψ])_([0-9a-zA-Zρσπβγ∞])(?![A-Za-z0-9_])/g,
+      (_, base, sub) => `${base}${hold(`<sub>${escHtml(sub)}</sub>`)}`,
+    );
+    // 简单单字符上标：x^β、1^+、x^2（排除脚注 [^1] 与单词内）
+    result = result.replace(
+      /(?<!\[)([A-Za-z0-9)πσρ])\^([0-9+-]|(?:-[0-9a-zA-Zσβγρπ])|[βγρσπ])(?![A-Za-z0-9_])/g,
+      (_, base, sup) => `${base}${hold(`<sup>${escHtml(sup)}</sup>`)}`,
+    );
+
+    for (let i = 0; i < protectedChunks.length; i++) {
+      result = result.replace(
+        `xxMDRAWPROTECT${i}xxEND`,
+        () => protectedChunks[i],
+      );
+    }
+  }
+
+  return { text: result, placeholders };
+}
+
+function restoreLatexPlaceholders(html, placeholders) {
+  let out = html;
+  for (let i = 0; i < placeholders.length; i++) {
+    out = out.replace(
       `xxKATEXPLACEHOLDER${i}xxKATEXEND`,
       () => placeholders[i],
     );
   }
-
-  return result;
+  return out;
 }
 
-// 将 markdown + LaTeX 转为安全 HTML
+export function renderLatex(text) {
+  if (!text) return "";
+  const { text: shielded, placeholders } = extractLatexPlaceholders(text);
+  return restoreLatexPlaceholders(shielded, placeholders);
+}
+
+const MD_CACHE_MAX = 256;
+const mdCache = new Map();
+
+const DOMPURIFY_KATEX_CONFIG = {
+  ADD_TAGS: [
+    "span",
+    "math",
+    "semantics",
+    "mrow",
+    "mi",
+    "mo",
+    "mn",
+    "msup",
+    "msub",
+    "mfrac",
+    "mtext",
+    "annotation",
+    "mover",
+    "munder",
+    "mtable",
+    "mtr",
+    "mtd",
+    "mspace",
+    "msqrt",
+    "mroot",
+    "menclose",
+  ],
+  ADD_ATTR: [
+    "class",
+    "style",
+    "mathvariant",
+    "encoding",
+    "displaystyle",
+    "scriptlevel",
+    "xmlns",
+    "aria-hidden",
+    "role",
+  ],
+};
+
+// 将 markdown + LaTeX 转为安全 HTML（占位符贯穿 marked.parse 避免破坏 KaTeX 树，带 256 条 LRU 缓存）
 export function renderMd(text) {
   if (!text) return "";
-  // 先处理 LaTeX 公式，再渲染 markdown
-  const withLatex = renderLatex(text);
-  // DOMPurify 需要放行 KaTeX 的 HTML 标签和属性
-  return DOMPurify.sanitize(marked.parse(withLatex), {
-    ADD_TAGS: [
-      "span",
-      "math",
-      "semantics",
-      "mrow",
-      "mi",
-      "mo",
-      "mn",
-      "msup",
-      "msub",
-      "mfrac",
-      "mtext",
-      "annotation",
-      "mover",
-      "munder",
-      "mtable",
-      "mtr",
-      "mtd",
-      "mspace",
-      "msqrt",
-      "mroot",
-      "menclose",
-    ],
-    ADD_ATTR: [
-      "class",
-      "style",
-      "mathvariant",
-      "encoding",
-      "displaystyle",
-      "scriptlevel",
-      "xmlns",
-      "aria-hidden",
-      "role",
-    ],
-  });
+  const key = String(text);
+  const cached = mdCache.get(key);
+  if (cached !== undefined) {
+    mdCache.delete(key);
+    mdCache.set(key, cached);
+    return cached;
+  }
+  const { text: shielded, placeholders } = extractLatexPlaceholders(key);
+  const parsed = marked.parse(shielded);
+  const restored = restoreLatexPlaceholders(parsed, placeholders);
+  const sanitized = DOMPurify.sanitize(restored, DOMPURIFY_KATEX_CONFIG);
+  if (key.length <= 50000) {
+    mdCache.set(key, sanitized);
+    if (mdCache.size > MD_CACHE_MAX) {
+      const oldestKey = mdCache.keys().next().value;
+      mdCache.delete(oldestKey);
+    }
+  }
+  return sanitized;
 }

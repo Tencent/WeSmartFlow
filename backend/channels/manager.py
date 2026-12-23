@@ -75,10 +75,11 @@ class WeclawChannelManager:
 
     async def stop(self) -> None:
         """停止所有 bot 并释放连接池。"""
+        tasks_to_await = list(self._tasks.values())
         for user_id in list(self._tasks.keys()):
             self.stop_bot(user_id)
-        if self._tasks:
-            await asyncio.gather(*self._tasks.values(), return_exceptions=True)
+        if tasks_to_await:
+            await asyncio.gather(*tasks_to_await, return_exceptions=True)
         self._tasks.clear()
         self._stops.clear()
         if self._client:

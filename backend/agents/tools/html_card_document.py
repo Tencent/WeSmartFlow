@@ -29,7 +29,7 @@ _DROP = set(
 _CLASSES = set(
     "card-title card-subtitle card-body highlight-box tag divider "
     "formula-center formula-block stat-row stat-card num label flow-row "
-    "flow-node flow-arrow compare-table progress-bar-wrap progress-bar "
+    "flow-node flow-arrow flow-content compare-table progress-bar-wrap progress-bar "
     "progress-label progress-val two-col col-item step-list step-item "
     "card-image card-image-caption".split()
 )
@@ -152,6 +152,22 @@ def prepare_card_html(
             issues.append("统一预设组件样式")
         element.attrib.clear()
         element.attrib.update(attrs)
+
+    # Keep text, inline KaTeX and <br> in one formatting context inside the flex node.
+    for node in root.find_class("flow-node"):
+        if (
+            len(node) == 1
+            and node[0].tag == "div"
+            and node[0].get("class") == "flow-content"
+            and not (node.text or "").strip()
+            and not (node[0].tail or "").strip()
+        ):
+            continue
+        content = dom.Element("div", {"class": "flow-content"})
+        content.text, node.text = node.text, None
+        for child in list(node):
+            content.append(child)
+        node.append(content)
 
     # Validate actual teaching content before adding a missing title.
     titles = root.find_class("card-title")

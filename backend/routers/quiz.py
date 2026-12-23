@@ -51,8 +51,38 @@ async def generate_quiz(
         raise HTTPException(404, str(e))
 
 
+@router.get("/mistakes")
+def list_mistakes(
+    limit: int = 40,
+    user_id: str = Depends(get_current_user),
+):
+    """获取当前用户尚未攻克的错题本列表。"""
+    return QuizService().list_mistakes(user_id, limit=max(1, min(limit, 100)))
+
+
+@router.get("/review-plan")
+def get_review_plan(
+    count: int = 5,
+    user_id: str = Depends(get_current_user),
+):
+    """按 SM-2 到期状态、错题数与掌握度生成今日智能复习队列。"""
+    return QuizService().get_smart_review_plan(user_id, count=count)
+
+
+@router.post("/retry/{question_id}")
+def retry_question(
+    question_id: str,
+    user_id: str = Depends(get_current_user),
+):
+    """基于题库中的一道错题立即发起重做（无需重新调用 LLM）。"""
+    try:
+        return QuizService().retry_question(user_id, question_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
 @router.get("/{quiz_id}")
-async def get_quiz(
+def get_quiz(
     quiz_id: str,
     user_id: str = Depends(get_current_user),
 ):

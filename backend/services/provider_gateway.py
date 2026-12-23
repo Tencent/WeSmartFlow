@@ -586,12 +586,14 @@ class ProviderGateway:
             started = time.monotonic()
             last: Any = _MISSING
             completed = False
+            failed = False
             try:
                 async for event in fn(*args, **kwargs):
                     last = event
                     yield event
                 completed = True
             except Exception as exc:  # pylint: disable=broad-except
+                failed = True
                 self._record(
                     profile,
                     operation,
@@ -615,7 +617,7 @@ class ProviderGateway:
                         _result_attempts(last, attempts, 1),
                         error_type="provider_response_error" if not ok else "",
                     )
-                elif last is not _MISSING:
+                elif not failed and last is not _MISSING:
                     # A client disconnect is meaningful but not a provider failure.
                     self._record(
                         profile,

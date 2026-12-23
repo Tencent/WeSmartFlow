@@ -46,6 +46,14 @@ class GetNodeTool(BaseTool):
                 {"success": False, "message": "无权限查看该节点"}, ensure_ascii=False
             )
 
+        from services.mastery_state import (
+            classify_node_mastery,
+            fetch_assessed_node_ids,
+            format_node_mastery_label,
+        )
+
+        assessed_ids = fetch_assessed_node_ids(self._user_id)
+        mastery_status = classify_node_mastery(node, assessed_node_ids=assessed_ids)
         result = {
             "id": node.id,
             "title": node.title,
@@ -58,6 +66,10 @@ class GetNodeTool(BaseTool):
                 "summary": node.content.summary,
             },
             "mastery_level": node.memory.mastery_level,
+            "mastery_status": mastery_status,
+            "mastery_label": format_node_mastery_label(
+                node, assessed_node_ids=assessed_ids, for_agent=True
+            ),
             "due_date": node.memory.due_date.isoformat()
             if node.memory.due_date
             else None,

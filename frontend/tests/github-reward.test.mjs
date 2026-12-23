@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../src/api/auth.js', import.meta.url), 'utf
 function setup() {
   const values = new Map();
   const calls = [];
-  const c = { BASE_URL: '', localStorage: { getItem: () => 'user-token' },
+  const c = { BASE_URL: '', createRequestId: () => 'req-test-1', localStorage: { getItem: () => 'user-token' },
     sessionStorage: { getItem: k => values.get(k), setItem: (k,v) => values.set(k,v), removeItem: k => values.delete(k) },
     fetch: async (url, options) => { calls.push({url,options}); return { ok: true, json: async () => ({state:'nonce',authorize_url:'https://github.com/oauth'}) }; },
   };

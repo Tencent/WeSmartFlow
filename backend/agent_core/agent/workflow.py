@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 from typing import (
@@ -310,6 +311,26 @@ class Workflow:
         return [nid for layer in self._layers for nid in layer]
 
     # ------------------------------------------------------------------
+    # 进度
+    # ------------------------------------------------------------------
+
+    def _progress_pct(self, done: "set[str]") -> int:
+        """已完成节点集合 → 进度百分比（0-100）。
+
+        分子分母都用 ``math.fsum``（精确舍入，结果与累加顺序、Python 版本无关），
+        因此全部完成时比值恰为 1.0；此前分母 ``sum()`` 与分子逐项 ``+=``
+        在小数权重下可能差 1 ulp，``int()`` 截断后进度停在 99%。
+        """
+        if len(done) >= len(self._nodes):
+            return 100
+        total = math.fsum(n.weight for n in self._nodes.values())
+        if total <= 0:
+            return 0
+        done_weight = math.fsum(self._nodes[nid].weight for nid in done)
+        # 1e-9 抵消 0.29 / 1.0 * 100 = 28.999999999999996 这类截断误差
+        return max(0, min(100, int(done_weight / total * 100 + 1e-9)))
+
+    # ------------------------------------------------------------------
     # 执行
     # ------------------------------------------------------------------
 
@@ -335,8 +356,7 @@ class Workflow:
         completed: Dict[str, Any] = await store.load(ctx.run_id)
         skipped = [nid for nid in self.node_ids if nid in completed]
 
-        total_weight = sum(n.weight for n in self._nodes.values()) or 1.0
-        done_weight = sum(self._nodes[nid].weight for nid in skipped)
+        done_ids = set(skipped)
 
         yield WorkflowStartEvent(
             run_id=ctx.run_id, total_nodes=len(self._nodes), skipped=skipped
@@ -349,7 +369,7 @@ class Workflow:
                 for nid in layer:
                     if nid in completed and nid in skipped:
                         yield NodeSkippedEvent(
-                            node_id=nid, pct=int(done_weight / total_weight * 100)
+                            node_id=nid, pct=self._progress_pct(done_ids)
                         )
 
                 if not pending:
@@ -365,9 +385,7 @@ class Workflow:
                     return
 
                 for nid in pending:
-                    yield NodeStartEvent(
-                        node_id=nid, pct=int(done_weight / total_weight * 100)
-                    )
+                    yield NodeStartEvent(node_id=nid, pct=self._progress_pct(done_ids))
 
                 # 层内并行
                 node_inputs = {**inputs, **completed}
@@ -410,7 +428,7 @@ class Workflow:
                             yield NodeFailedEvent(nid, str(result), node.retries + 1)
                             completed[nid] = {}
                             await store.save(ctx.run_id, nid, {})
-                            done_weight += node.weight
+                            done_ids.add(nid)
                             continue
 
                         yield NodeFailedEvent(nid, str(result), node.retries + 1)
@@ -421,11 +439,11 @@ class Workflow:
 
                     output, elapsed_ms = result
                     completed[nid] = output
-                    done_weight += node.weight
+                    done_ids.add(nid)
 
                     yield NodeDoneEvent(
                         node_id=nid,
-                        pct=int(done_weight / total_weight * 100),
+                        pct=self._progress_pct(done_ids),
                         duration_ms=elapsed_ms,
                         output_keys=sorted(output.keys()) if output else [],
                     )

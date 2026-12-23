@@ -88,7 +88,9 @@
             <!-- Mode icon -->
             <div
               class="session-mode"
-              :class="s.isImmersive ? 'immersive' : 'chat'"
+              :class="
+                s.isImmersive ? 'immersive' : s.isVideo ? 'video' : 'chat'
+              "
             >
               <svg
                 v-if="s.isImmersive"
@@ -103,6 +105,18 @@
                 <path
                   d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"
                 />
+              </svg>
+              <svg
+                v-else-if="s.isVideo"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <rect x="2" y="4" width="15" height="16" rx="2" />
+                <path d="M17 8l5-3v14l-5-3V8z" />
               </svg>
               <svg
                 v-else
@@ -121,7 +135,7 @@
 
             <!-- Info -->
             <div class="session-info">
-              <div class="session-title">
+              <div class="session-title" :title="s.displayTitle">
                 {{ s.displayTitle }}
               </div>
               <div class="session-meta">
@@ -151,6 +165,14 @@
                   >
                     {{ progressLabel(s) }}
                   </span>
+                </template>
+                <template v-else-if="s.isVideo">
+                  <span class="session-dot">·</span>
+                  <span>AI 视频课</span>
+                  <template v-if="s.message_count > 0">
+                    <span class="session-dot">·</span>
+                    <span>{{ s.message_count }} 条追问</span>
+                  </template>
                 </template>
                 <template v-else>
                   <span class="session-dot">·</span>
@@ -193,9 +215,19 @@
           <div class="detail-meta">
             <span
               class="mode-tag"
-              :class="activeSession.isImmersive ? 'immersive' : 'chat'"
+              :class="
+                activeSession.isVideo
+                  ? 'immersive'
+                  : activeSession.isImmersive
+                    ? 'immersive'
+                    : 'chat'
+              "
               >{{
-                activeSession.isImmersive ? "📚 AI主导学习" : "🤝 人机交互学习"
+                activeSession.isVideo
+                  ? "🎬 AI视频学习"
+                  : activeSession.isImmersive
+                    ? "📚 AI主导学习"
+                    : "🤝 人机交互学习"
               }}</span
             >
             <span
@@ -346,6 +378,33 @@
             @click="resumeSession"
           >
             <svg
+              v-if="activeSession.isVideo"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect x="2" y="4" width="15" height="16" rx="2" />
+              <path d="M17 8l5-3v14l-5-3V8z" />
+            </svg>
+            <svg
+              v-else-if="activeSession.isImmersive"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M4 19.5A2.5 2.5 0 016.5 17H20" />
+              <path
+                d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"
+              />
+            </svg>
+            <svg
+              v-else
               width="13"
               height="13"
               viewBox="0 0 24 24"
@@ -357,7 +416,13 @@
                 d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"
               />
             </svg>
-            继续这个主题
+            {{
+              activeSession.isVideo
+                ? "继续视频学习"
+                : activeSession.isImmersive
+                  ? "继续沉浸课程"
+                  : "继续这个主题"
+            }}
           </button>
           <button
             class="btn btn-ghost"
@@ -413,6 +478,7 @@ function progressLabel(s) {
   const base = `已生成 ${s.generatedChapters}/${s.plannedChapters} 章`;
   if (s.isBackgroundProcessing) {
     const status = s.generationStatus === "running" ? "生成中" : "后台处理中";
+    if (!s.plannedChapters) return `正在规划课程大纲（${status}）`;
     if (s.progressText) {
       return `${s.progressText}（${status} · ${s.progressPhase}）`;
     }
@@ -422,6 +488,59 @@ function progressLabel(s) {
     return `${s.progressText || base}（已中断，可续传）`;
   }
   return `${base}${s.canResume ? "（可续传）" : ""}`;
+}
+
+function cleanSessionTitle(raw) {
+  let s = String(raw || "")
+    .replace(/^\[(AI课程|AI视频)\]\s*/, "")
+    .trim();
+  if (!s) return "未命名会话";
+  if (/\$|\\/.test(s)) {
+    const texMap = {
+      "\\psi": "ψ",
+      "\\phi": "φ",
+      "\\alpha": "α",
+      "\\beta": "β",
+      "\\gamma": "γ",
+      "\\delta": "δ",
+      "\\epsilon": "ε",
+      "\\zeta": "ζ",
+      "\\eta": "η",
+      "\\theta": "θ",
+      "\\lambda": "λ",
+      "\\mu": "μ",
+      "\\pi": "π",
+      "\\rho": "ρ",
+      "\\sigma": "σ",
+      "\\omega": "ω",
+      "\\Sigma": "Σ",
+      "\\Pi": "Π",
+      "\\Omega": "Ω",
+      "\\infty": "∞",
+      "\\rangle": "⟩",
+      "\\langle": "⟨",
+      "\\cdot": "·",
+      "\\times": "×",
+      "\\leq": "≤",
+      "\\geq": "≥",
+      "\\neq": "≠",
+      "\\approx": "≈",
+      "\\to": "→",
+      "\\rightarrow": "→",
+    };
+    s = s.replace(/\$([^$]+)\$/g, "$1");
+    for (const [k, v] of Object.entries(texMap)) {
+      s = s.replaceAll(k, v);
+    }
+    s = s
+      .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "$1/$2")
+      .replace(/\^2\b|\^\{2\}/g, "²")
+      .replace(/\^3\b|\^\{3\}/g, "³")
+      .replace(/\^\{-1\}/g, "⁻¹")
+      .replace(/\\(?:left|right|mathrm|mathbf|text)\b/g, "")
+      .replace(/[{}]/g, "");
+  }
+  return s.replace(/\s+/g, " ").trim();
 }
 
 async function loadSessions(preferredId = null, { silent = false } = {}) {
@@ -438,6 +557,7 @@ async function loadSessions(preferredId = null, { silent = false } = {}) {
     }
     sessions.value = raw.map((s) => {
       const isImmersive = (s.title || "").startsWith("[AI课程]");
+      const isVideo = (s.title || "").startsWith("[AI视频]");
       const ws = s.workspace || {};
       const generated = ws.generated_chapters ?? 0;
       const planned = ws.planned_chapters ?? 0;
@@ -456,12 +576,15 @@ async function loadSessions(preferredId = null, { silent = false } = {}) {
         planned > 0 &&
         !isBackgroundProcessing &&
         (generated < planned || (isInterrupted && enrichIncomplete));
+      const rawTitle =
+        isImmersive || isVideo
+          ? s.title || s.topic || ""
+          : s.topic || s.title || "";
       return {
         ...s,
         isImmersive,
-        displayTitle: isImmersive
-          ? s.title.replace("[AI课程] ", "")
-          : s.topic || s.title || "未命名会话",
+        isVideo,
+        displayTitle: cleanSessionTitle(rawTitle),
         started_at: s.created_at,
         new_node_ids: s.node_ids_covered || [],
         fileCount: (s.files || []).length,
@@ -489,12 +612,19 @@ async function loadSessions(preferredId = null, { silent = false } = {}) {
 
 // 有会话在后台生成时，每 5 秒静默刷新一次进度；全部结束后自动停止
 let pollTimer = null;
+let pollInFlight = false;
 function syncPolling() {
   const needPoll = sessions.value.some((s) => s.isBackgroundProcessing);
   if (needPoll && !pollTimer) {
     pollTimer = setInterval(async () => {
-      await loadSessions(activeSession.value?.id, { silent: true });
-      syncPolling();
+      if (document.hidden || pollInFlight) return;
+      pollInFlight = true;
+      try {
+        await loadSessions(activeSession.value?.id, { silent: true });
+        syncPolling();
+      } finally {
+        pollInFlight = false;
+      }
     }, 5000);
   } else if (!needPoll && pollTimer) {
     clearInterval(pollTimer);
@@ -568,7 +698,11 @@ function formatGroupDate(iso) {
 
 function resumeSession() {
   if (activeSession.value) {
-    const path = activeSession.value.isImmersive ? "/immersive" : "/chat";
+    const path = activeSession.value.isVideo
+      ? "/video-learning"
+      : activeSession.value.isImmersive
+        ? "/immersive"
+        : "/chat";
     router.push({
       path,
       query: { session_id: activeSession.value.id },
@@ -600,8 +734,12 @@ async function cancelBackgroundProcessing() {
 }
 
 function openFile(f) {
-  console.log("openFile", f);
-  if (activeSession.value?.isImmersive) {
+  if (activeSession.value?.isVideo || (f?.title || "").startsWith("[AI视频]")) {
+    router.push({
+      path: "/video-learning",
+      query: { session_id: activeSession.value.id },
+    });
+  } else if (activeSession.value?.isImmersive) {
     // 沉浸式会话的文档直接进入immersive页面恢复会话
     router.push({
       path: "/immersive",
@@ -626,9 +764,10 @@ function openFile(f) {
 /* Main layout */
 .main-layout {
   display: grid;
-  grid-template-columns: 1fr 360px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 16px;
   flex: 1;
+  min-width: 0;
 }
 
 /* Session list */
@@ -636,12 +775,14 @@ function openFile(f) {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .session-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 .group-date {
   font-size: 11px;
@@ -657,6 +798,7 @@ function openFile(f) {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   padding: 14px 16px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
@@ -690,6 +832,10 @@ function openFile(f) {
   background: rgba(168, 85, 247, 0.1);
   color: #a855f7;
 }
+.session-mode.video {
+  background: rgba(14, 165, 233, 0.12);
+  color: #38bdf8;
+}
 .session-mode.courseware {
   background: rgba(239, 68, 68, 0.1);
   color: var(--red);
@@ -710,10 +856,14 @@ function openFile(f) {
 }
 .session-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px 5px;
   font-size: 11px;
   color: var(--text-dim);
+}
+.session-meta span {
+  white-space: nowrap;
 }
 .session-dot {
   color: var(--text-dim);
@@ -741,6 +891,7 @@ function openFile(f) {
   border-radius: var(--radius-full);
   font-size: 10px;
   font-weight: 500;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 

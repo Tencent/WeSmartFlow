@@ -218,6 +218,19 @@ __marimo__/
 # Project-generated data and reports
 output/
 data/
+
+# 本地运行、诊断与调试产物（体积大、含个人信息，不入库）
+diagnostics/
+.pytest-tmp/
+backend/.pytest-tmp/
+backend/backend/
+*.log
+.DS_Store
+.env.bak*
+
+# 个人工作笔记（项目文档以 CHANGELOG.md 与 backend/tests/test.md 为准）
+fix.md
+skill.md
 generated_courses/
 generated_pdfs/
 core/tools/test_results/
@@ -264,3 +277,6 @@ backend/config/sensitive_words/
 
 # 依赖目录，不入 git
 node_modules/
+
+# 本地 .env 备份，可能含密钥
+.env.bak*

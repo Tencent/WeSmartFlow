@@ -38,7 +38,9 @@ CREATE TABLE IF NOT EXISTS usage_events (
     cached_tokens     INTEGER NOT NULL DEFAULT 0,
     credits           INTEGER NOT NULL DEFAULT 0,
     is_system         INTEGER NOT NULL DEFAULT 0,
-    created_at        TEXT NOT NULL
+    created_at        TEXT NOT NULL,
+    session_id        TEXT,
+    session_inferred  INTEGER NOT NULL DEFAULT 0   -- 归属为时间线索推断（回填脚本写入）
 );
 CREATE INDEX IF NOT EXISTS idx_usage_events_user_period
     ON usage_events(user_id, period);
@@ -94,6 +96,32 @@ def ensure_detail_columns(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE usage_details ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0"
         )
+    ensure_event_session_column(conn)
+
+
+def ensure_event_session_column(conn: sqlite3.Connection) -> None:
+    """usage_events.session_id：把用量归到会话（历史记录保持为空，不做猜测回填）。
+
+    ``session_inferred`` 标记该归属是回填脚本按时间线索推断的（见
+    ``services/usage_session_backfill``），界面需与精确归属区分展示。
+    """
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(usage_events)")}
+    if not columns:
+        return
+    if "session_id" not in columns:
+        conn.execute("ALTER TABLE usage_events ADD COLUMN session_id TEXT")
+    if "session_inferred" not in columns:
+        conn.execute(
+            "ALTER TABLE usage_events ADD COLUMN session_inferred INTEGER NOT NULL DEFAULT 0"
+        )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_usage_events_user_created "
+        "ON usage_events(user_id, created_at)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_usage_events_session "
+        "ON usage_events(session_id)"
+    )
 
 
 def migrate(db_path: Path, *, dry_run: bool = False) -> int:
@@ -104,9 +132,18 @@ def migrate(db_path: Path, *, dry_run: bool = False) -> int:
     conn = sqlite3.connect(db_path)
     missing = [t for t in _TABLES if not _exists(conn, t)]
 
-    needs_columns = _exists(conn, "usage_details") and "estimated" not in {
-        r[1] for r in conn.execute("PRAGMA table_info(usage_details)")
-    }
+    needs_columns = (
+        _exists(conn, "usage_details")
+        and "estimated"
+        not in {r[1] for r in conn.execute("PRAGMA table_info(usage_details)")}
+    ) or (
+        _exists(conn, "usage_events")
+        and {
+            "session_id",
+            "session_inferred",
+        }
+        - {r[1] for r in conn.execute("PRAGMA table_info(usage_events)")}
+    )
     if not missing and not needs_columns:
         print("credits 相关表均已存在，无需迁移。")
         conn.close()

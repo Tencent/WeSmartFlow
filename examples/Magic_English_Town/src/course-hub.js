@@ -34,7 +34,7 @@ export function renderCourseHub(root, stories, { platformHref = "" } = {}) {
       <div class="hub-sky"><i></i><i></i><i></i><span class="hub-moon"></span></div>
       <header class="hub-header">
         <div class="hub-brand"><span>✦</span><div><small>SEASON ONE</small><strong>Magic English Town</strong></div></div>
-        ${platformHref ? `<a class="hub-platform-back" href="${platformHref}">← Back to WeSmartFlow Explore</a>` : ""}
+        ${platformHref ? `<a class="hub-platform-back" href="${platformHref}">← Back to WeSmartFlow</a>` : ""}
       </header>
       <section class="hub-intro">
         <p>YOUR LIVING ENGLISH WORLD</p>

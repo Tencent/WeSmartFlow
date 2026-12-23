@@ -31,6 +31,31 @@ function handleAdminUnauthorized() {
   window.location.href = window.location.pathname + "#/admin/login";
 }
 
+async function adminError(res) {
+  const body = await res.json().catch(() => null);
+  const errors =
+    body?.extensions?.errors ||
+    (Array.isArray(body?.detail) ? body.detail : []);
+  const fields = errors
+    .map((error) => {
+      const field = (error.location || error.loc || [])
+        .filter((part) => part !== "body")
+        .join(".");
+      const message = (error.message || error.msg || "").replace(
+        /^Value error, /,
+        "",
+      );
+      return field ? `${field}：${message}` : message;
+    })
+    .filter(Boolean);
+  return new Error(
+    fields.join("；") ||
+      (typeof body?.detail === "string" && body.detail) ||
+      body?.message ||
+      `请求失败（${res.status}）`,
+  );
+}
+
 async function adminRequest(method, path, body = null) {
   const headers = { "Content-Type": "application/json" };
   const token = getAdminToken();
@@ -47,12 +72,23 @@ async function adminRequest(method, path, body = null) {
     handleAdminUnauthorized();
     throw new Error("未登录或已过期");
   }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || err.message || res.statusText);
-  }
+  if (!res.ok) throw await adminError(res);
   if (res.status === 204) return null;
   return res.json();
+}
+
+/** 需要管理员鉴权的二进制资源（封面 / PDF）：取回后转为 blob URL。 */
+async function adminBlobUrl(path) {
+  const token = getAdminToken();
+  const res = await fetch(`${BASE_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (res.status === 401) {
+    handleAdminUnauthorized();
+    throw new Error("未登录或已过期");
+  }
+  if (!res.ok) throw await adminError(res);
+  return URL.createObjectURL(await res.blob());
 }
 
 function queryString(params = {}) {
@@ -181,6 +217,205 @@ export const adminApi = {
     adminRequest(
       "POST",
       `/api/admin/proposals/${encodeURIComponent(id)}/retry_kg_sync`,
+    ),
+
+  // ── 每日课程 ──
+  dailyCourses: (date = "") =>
+    adminRequest("GET", `/api/admin/daily-courses?${queryString({ date })}`),
+  dailyCourseRun: (date = "", force = false) =>
+    adminRequest("POST", "/api/admin/daily-courses/run", { date, force }),
+  dailyCourseAiMath: (date = "") =>
+    adminRequest("POST", "/api/admin/daily-courses/ai-math", { date }),
+  dailyCourseMathProblem: (date = "") =>
+    adminRequest("POST", "/api/admin/daily-courses/math-problem", { date }),
+  dailyCourseLlmEvolution: (date = "") =>
+    adminRequest("POST", "/api/admin/daily-courses/llm-evolution", { date }),
+  dailyCourseQuantGreenbook: (date = "") =>
+    adminRequest("POST", "/api/admin/daily-courses/quant-greenbook", { date }),
+  dailyCourseConfig: (data) =>
+    adminRequest("PUT", "/api/admin/daily-courses/config", data),
+  dailyCourseBatch: (date = "", limit = 0) =>
+    adminRequest("POST", "/api/admin/daily-courses/generate-batch", {
+      date,
+      limit,
+    }),
+  dailyCourseRetryFailed: (date = "") =>
+    adminRequest("POST", "/api/admin/daily-courses/retry-failed", { date }),
+  dailyCourseBackfillCovers: (date = "") =>
+    adminRequest("POST", "/api/admin/daily-courses/covers", { date }),
+  dailyCourseStopAll: (date = "") =>
+    adminRequest("POST", "/api/admin/daily-courses/stop", { date }),
+  dailyCourseUpdate: (id, data) =>
+    adminRequest(
+      "PATCH",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}`,
+      data,
+    ),
+  dailyCourseAction: (id, action, body = null) =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/${action}`,
+      body,
+    ),
+  dailyFeedbackOverview: (days = 30) =>
+    adminRequest(
+      "GET",
+      `/api/admin/daily-courses/feedback/overview?${queryString({ days })}`,
+    ),
+  dailyFeedbackComments: ({
+    courseId = "",
+    kind = "",
+    filter = "all",
+    offset = 0,
+  } = {}) =>
+    adminRequest(
+      "GET",
+      `/api/admin/daily-courses/feedback/comments?${queryString({
+        course_id: courseId,
+        kind,
+        filter,
+        offset,
+      })}`,
+    ),
+  dailyFeedbackAction: (commentId, action, note = "") =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/feedback/comments/${encodeURIComponent(commentId)}`,
+      { action, note },
+    ),
+  dailyVideoDraft: (id, videoId) =>
+    adminRequest(
+      "GET",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/draft?version=${encodeURIComponent(videoId)}`,
+    ),
+  dailyVideoQuality: (id, videoId) =>
+    adminRequest(
+      "GET",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/quality?version=${encodeURIComponent(videoId)}`,
+    ),
+  dailyVideoFrame: (id, videoId, filename) =>
+    adminBlobUrl(
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/frames/${encodeURIComponent(filename)}?version=${encodeURIComponent(videoId)}`,
+    ),
+  // 全局开关：停止/恢复每日课程视频生成。暂停期间所有入队、续跑、提意见、自动重试都被拒绝。
+  dailyVideoPipeline: () =>
+    adminRequest("GET", `/api/admin/daily-courses/video/pipeline`),
+  dailyVideoPause: (reason = "") =>
+    adminRequest("POST", `/api/admin/daily-courses/video/pause`, { reason }),
+  dailyVideoUnpause: () =>
+    adminRequest("POST", `/api/admin/daily-courses/video/unpause`, {}),
+  dailyVideoGenerate: (id, videoId) =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/generate`,
+      { video_id: videoId ?? null },
+    ),
+  dailyVideoResume: (id, videoId) =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/resume`,
+      { video_id: videoId },
+    ),
+  dailyVideoHandoff: (
+    id,
+    videoId,
+    shotId,
+    action,
+    note,
+    useSuggestions = false,
+  ) =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/handoff`,
+      {
+        video_id: videoId,
+        shot_id: shotId,
+        action,
+        note,
+        use_suggestions: useSuggestions,
+      },
+    ),
+  // Report pages open in an iframe and follow relative links, so they get a short-lived ticket URL instead of the header.
+  dailyVideoReportUrl: async (id, videoId, page) => {
+    const data = await adminRequest(
+      "GET",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/report-link?version=${encodeURIComponent(videoId)}&page=${encodeURIComponent(page)}`,
+    );
+    return `${BASE_URL}${data.url}`;
+  },
+  dailyVideoKeyFrames: (id, videoId) =>
+    adminRequest(
+      "GET",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/key-frames?version=${encodeURIComponent(videoId)}`,
+    ),
+  dailyVideoKeyFrame: (id, videoId, shotId, index) =>
+    adminBlobUrl(
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/key-frames/${encodeURIComponent(shotId)}/${encodeURIComponent(index)}.jpg?version=${encodeURIComponent(videoId)}`,
+    ),
+  dailyVideoFeedback: (id, videoId, items) =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/feedback`,
+      { video_id: videoId, items },
+    ),
+  dailyVideoExportReleased: (id, videoId, reason = "") =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/export-released`,
+      { video_id: videoId, reason },
+    ),
+  dailyVideoExportProgress: (id, videoId) =>
+    adminRequest(
+      "GET",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/export-progress?video_id=${encodeURIComponent(videoId)}`,
+    ),
+  dailyVideoLayout: (id, videoId, target) =>
+    adminBlobUrl(
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/layout?${queryString(
+        {
+          version: videoId,
+          shot_id: target.shot_id,
+        },
+      )}`,
+    ),
+  dailyVideoSaveLayout: (id, videoId, target, sourceKey, changes) =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/layout`,
+      {
+        video_id: videoId,
+        shot_id: target.shot_id,
+        source_key: sourceKey,
+        changes,
+      },
+    ),
+  dailyVideoForcePublish: (
+    id,
+    videoId,
+    reason,
+    items = null,
+    snapshotKey = null,
+  ) =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/force-publish`,
+      { video_id: videoId, reason, items, snapshot_key: snapshotKey },
+    ),
+  dailyVideoReview: (id, videoId, action, note = "") =>
+    adminRequest(
+      "POST",
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/review`,
+      { video_id: videoId, action, note },
+    ),
+  dailyVideoBlob: (id, videoId) =>
+    adminBlobUrl(
+      `/api/admin/daily-courses/${encodeURIComponent(id)}/video/media/video?version=${encodeURIComponent(videoId)}`,
+    ),
+  dailyCourseBlob: (id, kind, docId = "") =>
+    adminBlobUrl(
+      kind === "cover"
+        ? `/api/admin/daily-courses/${encodeURIComponent(id)}/cover`
+        : `/api/admin/daily-courses/${encodeURIComponent(id)}/cards/${encodeURIComponent(docId)}`,
     ),
 
   // ── KG 图谱可视化 ──

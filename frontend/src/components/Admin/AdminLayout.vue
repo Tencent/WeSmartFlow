@@ -111,6 +111,16 @@ const items = [
     icon: "M3 5h18v14H3z M3 9h18 M7 15h4",
   },
   {
+    path: "/admin/daily-courses",
+    label: "每日课程",
+    icon: "M3 4h18v18H3z M16 2v4 M8 2v4 M3 10h18 M8 14h3 M8 18h6",
+  },
+  {
+    path: "/admin/daily-feedback",
+    label: "课程反馈",
+    icon: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  },
+  {
     path: "/admin/kg",
     label: "知识图谱",
     icon: "M12 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M5 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M19 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M10 9l-4 6 M14 9l4 6 M8 18h8",

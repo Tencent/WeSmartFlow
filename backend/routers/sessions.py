@@ -89,7 +89,7 @@ router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 def list_sessions(user_id: str = Depends(get_current_user)):
     from services.immersive.job_manager import manager as immersive_jobs
 
-    sessions = TutorService().list_sessions(user_id)
+    sessions = TutorService().list_sessions(user_id, is_live=immersive_jobs.is_running)
     # 状态仍为 running/background 但进程内已没有对应任务（如服务重启），
     # 对外按"已中断"展示，避免历史页永远显示"后台处理中"。仅读时覆盖，不落盘。
     for s in sessions:

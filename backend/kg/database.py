@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+import threading
 from contextlib import contextmanager
 from typing import Generator
 
@@ -182,18 +183,30 @@ CREATE INDEX IF NOT EXISTS idx_proposal_apply_status  ON proposal(apply_status, 
 # --------------------------------------------------------------------------
 
 
+_KG_WAL_LOCK = threading.Lock()
+_KG_WAL_INITIALIZED_PATHS: set[str] = set()
+
+
 def _make_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(KG_DB_PATH), timeout=30, check_same_thread=False)
+    db_path = str(KG_DB_PATH)
+    conn = sqlite3.connect(db_path, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    if db_path != ":memory:" and db_path not in _KG_WAL_INITIALIZED_PATHS:
+        with _KG_WAL_LOCK:
+            if db_path not in _KG_WAL_INITIALIZED_PATHS:
+                conn.execute("PRAGMA journal_mode=WAL")
+                _KG_WAL_INITIALIZED_PATHS.add(db_path)
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA cache_size=-16000")
     return conn
 
 
 def init_kg_db() -> None:
     """KG 服务建表（幂等），应用启动时调用一次。"""
-    with _make_connection() as conn:
+    with get_kg_db() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(_CREATE_TABLES_SQL)
 
         # 老库兼容：source_hash 是后加字段，存在旧 concept 表时手动 ALTER
@@ -243,7 +256,8 @@ def init_kg_db() -> None:
         # 老库清理：如果老库还有 concept_build_queue 表，保留不动（不再读写），
         # 避免启动时丢失历史记录。如需彻底删除请手动迁移。
 
-        conn.commit()
+    with _KG_WAL_LOCK:
+        _KG_WAL_INITIALIZED_PATHS.add(str(KG_DB_PATH))
     logger.info("KG 数据库初始化完成：%s", KG_DB_PATH)
 
 

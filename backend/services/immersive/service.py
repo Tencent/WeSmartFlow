@@ -62,6 +62,7 @@ from services.immersive.tts import (
 from services.immersive.utils import to_rel_path
 from config import DOCUMENTS_DIR, COURSES_DIR
 from services.llm_factory import get_llm
+from services.usage_meter import bind_usage_session
 from utils.log_safe import safe_log
 
 logger = logging.getLogger(__name__)
@@ -1141,7 +1142,7 @@ async def build_personalized_plan(
 3. 根据用户的已有知识基础，指出哪些章节可以快速浏览、哪些需要重点攻克
 4. 给出合理的时间分配建议（如每章建议花多少时间）
 5. 提供具体的学习方法建议（如先看PDF再做题、还是边看边练等）
-6. 如果用户有学习历史，参考其掌握度给出针对性建议
+6. 如果用户有学习历史，优先参考「已掌握」与「实测薄弱」节点给出针对性建议；若节点仅标注「未测验」或暂无测验样本，请以用户画像中的自述背景作为先验起点，不要把未测验当零基础
 7. 语气亲切自然，像一位学长/导师在给建议
 8. 总长度控制在 300-600 字之间，不要太长
 9. 不要重复罗列大纲中已有的章节标题和知识点列表
@@ -2990,6 +2991,8 @@ async def immersive_generate(
     """
     start_time = time.time()
     generation_started_at = time.perf_counter()
+    prefetch_task: asyncio.Task | None = None
+    enrich_task: asyncio.Task | None = None
 
     try:
         # ── 0. 初始化 ────────────────────────────────────────────
@@ -2998,6 +3001,7 @@ async def immersive_generate(
         )
 
         session_id = session_id or create_session(topic, user_id=user_id)
+        bind_usage_session(session_id)  # 课程生成的全部用量归属本课程会话
         _log_generation_timing(session_id, "session_created", generation_started_at)
         # 在规划等长耗时操作前下发会话身份，前端可立即保存恢复地址。
         yield sse_event("session_created", session_id=session_id)
@@ -3792,6 +3796,18 @@ async def immersive_generate(
             except Exception:  # pylint: disable=broad-except
                 logger.exception("写入失败 workspace 状态失败")
         yield sse_event("error", message=str(e))
+    finally:
+        for _bg_task in (prefetch_task, enrich_task):
+            if _bg_task is not None and not _bg_task.done():
+                _bg_task.cancel()
+        _pending_bg = [
+            t for t in (prefetch_task, enrich_task) if t is not None and not t.done()
+        ]
+        if _pending_bg:
+            try:
+                await asyncio.gather(*_pending_bg, return_exceptions=True)
+            except Exception:  # pylint: disable=broad-except
+                pass
 
 
 async def immersive_resume(
@@ -3808,6 +3824,8 @@ async def immersive_resume(
     from repositories import SessionRepository
 
     start_time = time.time()
+    prefetch_task: asyncio.Task | None = None
+    enrich_task: asyncio.Task | None = None
 
     try:
         repo = SessionRepository()
@@ -3818,6 +3836,7 @@ async def immersive_resume(
         if session.user_id != user_id:
             yield sse_event("error", message="无权操作该会话")
             return
+        bind_usage_session(session_id)  # 续传产生的用量仍归属本课程会话
 
         ws = repo._read_workspace(session_id)
         workspace_data = ws.get("workspace", {}) or {}
@@ -4619,3 +4638,15 @@ async def immersive_resume(
         except Exception:  # pylint: disable=broad-except
             logger.exception("写入恢复失败 workspace 状态失败")
         yield sse_event("error", session_id=session_id, message=str(e))
+    finally:
+        for _bg_task in (prefetch_task, enrich_task):
+            if _bg_task is not None and not _bg_task.done():
+                _bg_task.cancel()
+        _pending_bg = [
+            t for t in (prefetch_task, enrich_task) if t is not None and not t.done()
+        ]
+        if _pending_bg:
+            try:
+                await asyncio.gather(*_pending_bg, return_exceptions=True)
+            except Exception:  # pylint: disable=broad-except
+                pass

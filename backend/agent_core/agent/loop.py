@@ -152,6 +152,11 @@ async def _tool_calling_loop(
     tool_defs = tools.get_definitions() or None
     step = 0
 
+    from .stuck import StuckDetector
+
+    stuck = StuckDetector()
+    truncated = 0
+    MAX_TRUNCATED = 2
     while True:
         # ── 步进与检查点 ─────────────────────────────────────────
         step += 1
@@ -237,6 +242,32 @@ async def _tool_calling_loop(
                     span.set(tokens=used, tool_calls=len(response.tool_calls))
 
         ctx.checkpoint()
+
+        # ── 输出被截断：告诉 agent 写短一点，而不是结束整个运行 ──────
+        if (
+            response is not None
+            and not response.is_error
+            and response.finish_reason == "length"
+            and truncated < MAX_TRUNCATED
+        ):
+            truncated += 1
+            logger.warning(
+                "[Loop] step %d output hit the token limit; asking for a shorter reply",
+                step,
+            )
+            memory.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "[Loop notice] Your last reply was cut off at the output limit before it finished, so nothing in it "
+                        "was executed. Reply again more compactly: shorter reasoning, shorter source (named constants, "
+                        "helper functions instead of repeated code), or one tool call at a time."
+                    ),
+                }
+            )
+            continue
+        if response is not None and response.finish_reason != "length":
+            truncated = 0
 
         # ── 错误处理 ────────────────────────────────────────────
         if (
@@ -325,6 +356,22 @@ async def _tool_calling_loop(
         if aborted:
             yield _abort_event(aborted)
             return
+        notice, stop = stuck.observe(
+            [(tc.name, tc.arguments, text) for tc, text in observations]
+        )
+        if stop:
+            logger.warning("[Loop] %s", stop)
+            if on_tool_result is not None:
+                for tc, result_str in observations:
+                    await on_tool_result(
+                        tc.name, tc.arguments, result_str, memory.all_messages()
+                    )
+            yield AgentFinalEvent(
+                content="", finish_reason=AgentFinishReason.STUCK, detail=stop
+            )
+            return
+        if notice:
+            memory.append({"role": "user", "content": notice})
         # 先完整写入整批配对，再执行可能抛出中止异常的扩展回调。
         if on_tool_result is not None:
             for tc, result_str in observations:

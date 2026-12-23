@@ -7,6 +7,27 @@
         <div class="te-bg-glow te-bg-glow-1" />
         <div class="te-bg-glow te-bg-glow-2" />
 
+        <!-- 学习历史入口（收拢自侧边栏） -->
+        <button
+          type="button"
+          class="te-history-btn"
+          title="查看历史学习会话与后台生成进度"
+          @click="$router.push('/sessions')"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <span>学习历史</span>
+        </button>
+
         <!-- 飘散的推荐主题云朵 -->
         <div class="te-clouds" aria-hidden="true">
           <button
@@ -126,7 +147,25 @@
                   <line x1="12" y1="17" x2="12" y2="21" />
                 </svg>
                 沉浸课程
-                <span class="te-tab-hot">HOT</span>
+              </button>
+              <button
+                v-if="videoLearningAllowed"
+                class="te-tab"
+                :class="{ active: selectedMode === 'video' }"
+                @click="selectedMode = 'video'"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <polygon points="23 7 16 12 23 17 23 7" />
+                  <rect x="1" y="5" width="15" height="14" rx="2" />
+                </svg>
+                视频学习
               </button>
               <div class="te-tab-indicator" :class="`ind-${selectedMode}`" />
             </div>
@@ -176,7 +215,11 @@
               </div>
 
               <!-- 沉浸课程 -->
-              <div v-else key="immersive" class="te-panel te-panel-b">
+              <div
+                v-else-if="selectedMode === 'immersive'"
+                key="immersive"
+                class="te-panel te-panel-b"
+              >
                 <div class="te-panel-feats">
                   <div class="te-panel-feat">
                     <div class="te-panel-feat-icon">📚</div>
@@ -233,6 +276,180 @@
                   开始课程
                 </button>
               </div>
+
+              <!-- 个性化视频学习（Code2Video） -->
+              <div
+                v-else-if="selectedMode === 'video'"
+                key="video"
+                class="te-panel te-panel-c"
+              >
+                <div class="te-panel-feats">
+                  <div class="te-panel-feat">
+                    <div class="te-panel-feat-icon">🎯</div>
+                    <div class="te-panel-feat-title">因材施教</div>
+                    <div class="te-panel-feat-desc">结合画像与大脑编剧</div>
+                  </div>
+                  <div class="te-panel-feat">
+                    <div class="te-panel-feat-icon">🎬</div>
+                    <div class="te-panel-feat-title">逐镜可改</div>
+                    <div class="te-panel-feat-desc">哪一镜没懂只重做那镜</div>
+                  </div>
+                  <div class="te-panel-feat">
+                    <div class="te-panel-feat-icon">🧠</div>
+                    <div class="te-panel-feat-title">闭环沉淀</div>
+                    <div class="te-panel-feat-desc">随堂检验、沉淀大脑</div>
+                  </div>
+                </div>
+                <div class="te-video-controls">
+                  <!-- 紧凑一行：时长选择 + 次级偏好折叠开关 -->
+                  <div class="te-video-compact-bar">
+                    <div
+                      class="te-video-duration-seg"
+                      role="radiogroup"
+                      aria-label="视频时长"
+                    >
+                      <button
+                        type="button"
+                        class="te-dur-pill"
+                        :class="{ active: videoMode === 'micro' }"
+                        @click="videoMode = 'micro'"
+                      >
+                        15秒微动画
+                      </button>
+                      <button
+                        type="button"
+                        class="te-dur-pill"
+                        :class="{ active: videoMode === 'quick' }"
+                        @click="videoMode = 'quick'"
+                      >
+                        精讲快片
+                      </button>
+                      <button
+                        type="button"
+                        class="te-dur-pill"
+                        :class="{ active: videoMode === 'long' }"
+                        @click="videoMode = 'long'"
+                      >
+                        长镜头精讲
+                        <span class="te-dur-rec">推荐</span>
+                      </button>
+                    </div>
+                    <div class="te-video-bar-right">
+                      <button
+                        type="button"
+                        class="te-video-adv-toggle"
+                        :aria-expanded="showVideoAdvanced"
+                        :title="videoPrefSummary"
+                        @click="showVideoAdvanced = !showVideoAdvanced"
+                      >
+                        {{ showVideoAdvanced ? "收起 ⌃" : "更多选项 ⌄" }}
+                      </button>
+                      <button
+                        type="button"
+                        class="te-video-adv-toggle te-video-mine-link"
+                        title="打开个性化视频学习工作台与已生成视频"
+                        @click="$router.push('/video-learning')"
+                      >
+                        我的视频 →
+                      </button>
+                    </div>
+                  </div>
+
+                  <div v-if="showVideoAdvanced" class="te-video-prefs">
+                    <div
+                      v-if="videoMode !== 'micro'"
+                      class="te-video-style-seg"
+                      role="group"
+                      aria-label="讲解类型"
+                    >
+                      <button
+                        type="button"
+                        class="te-style-pill"
+                        :class="{ active: videoGenre === 'concept' }"
+                        @click="videoGenre = 'concept'"
+                      >
+                        知识原理解讲
+                      </button>
+                      <button
+                        type="button"
+                        class="te-style-pill"
+                        :class="{ active: videoGenre === 'problem' }"
+                        @click="videoGenre = 'problem'"
+                      >
+                        经典题目拆解
+                      </button>
+                    </div>
+                    <label
+                      v-if="videoMode !== 'micro'"
+                      class="te-video-check"
+                      :class="{ active: videoConfirmScript }"
+                    >
+                      <input v-model="videoConfirmScript" type="checkbox" />
+                      <span class="te-option-label">先确认剧本</span>
+                      <span class="te-option-hint">可修改后再画</span>
+                    </label>
+                    <div
+                      class="te-video-style-seg"
+                      role="group"
+                      aria-label="讲解风格"
+                    >
+                      <button
+                        type="button"
+                        class="te-style-pill"
+                        :class="{ active: videoStyle === 'auto' }"
+                        @click="videoStyle = 'auto'"
+                      >
+                        跟随画像
+                      </button>
+                      <button
+                        type="button"
+                        class="te-style-pill"
+                        :class="{ active: videoStyle === 'intuitive' }"
+                        @click="videoStyle = 'intuitive'"
+                      >
+                        直观类比
+                      </button>
+                      <button
+                        type="button"
+                        class="te-style-pill"
+                        :class="{ active: videoStyle === 'rigorous' }"
+                        @click="videoStyle = 'rigorous'"
+                      >
+                        严谨推导
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  class="te-start-btn te-start-b"
+                  :disabled="!topicInput.trim()"
+                  @click="
+                    $router.push({
+                      path: '/video-learning',
+                      query: {
+                        topic: topicInput.trim(),
+                        mode: videoMode,
+                        style: videoStyle,
+                        genre: videoMode === 'micro' ? 'concept' : videoGenre,
+                        confirm_script: videoConfirmScript ? '1' : '0',
+                        autostart: '1',
+                      },
+                    })
+                  "
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                  >
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                  开始视频学习
+                </button>
+              </div>
             </transition>
           </div>
 
@@ -240,7 +457,7 @@
           <div class="te-suggestions">
             <span class="te-sug-label">试试看</span>
             <button
-              v-for="c in clouds.slice(0, 6)"
+              v-for="c in clouds.slice(0, 5)"
               :key="c.text"
               class="te-sug-chip"
               :class="{ active: topicInput === c.text }"
@@ -289,15 +506,22 @@
               </span>
             </div>
             <div class="st-right">
-              <!-- 卡片导航 -->
-              <div
-                v-if="cards.filter((c) => !c.loading).length > 1"
-                class="st-nav"
+              <button
+                v-if="phase === 'learning' && videoLearningAllowed"
+                class="micro-video-btn"
+                type="button"
+                :disabled="creatingMicroVideo"
+                title="针对当前对话与知识点，30–75 秒生成一段 15 秒内嵌微动画"
+                @click="createChatMicroVideo"
               >
+                {{ creatingMicroVideo ? "启动中…" : "🎬 15秒微动画" }}
+              </button>
+              <!-- 卡片导航 -->
+              <div v-if="readyCardIndices.length > 1" class="st-nav">
                 <button
                   class="nav-btn"
-                  :disabled="currentCardIndex === 0"
-                  @click="selectCard(currentCardIndex - 1)"
+                  :disabled="activeReadyPos <= 1"
+                  @click="stepCard(-1)"
                 >
                   <svg
                     width="13"
@@ -311,13 +535,12 @@
                   </svg>
                 </button>
                 <span class="slide-counter"
-                  >{{ currentCardIndex + 1 }} /
-                  {{ cards.filter((c) => !c.loading).length }}</span
+                  >{{ activeReadyPos }} / {{ readyCardIndices.length }}</span
                 >
                 <button
                   class="nav-btn"
-                  :disabled="currentCardIndex === cards.length - 1"
-                  @click="selectCard(currentCardIndex + 1)"
+                  :disabled="activeReadyPos >= readyCardIndices.length"
+                  @click="stepCard(1)"
                 >
                   <svg
                     width="13"
@@ -382,6 +605,22 @@
                   currentTopic
                 }}的知识卡片」
               </div>
+              <button
+                v-if="videoLearningAllowed"
+                class="micro-video-btn micro-video-btn--lg"
+                type="button"
+                :disabled="creatingMicroVideo"
+                @click="createChatMicroVideo"
+              >
+                {{
+                  creatingMicroVideo
+                    ? "正在启动微动画…"
+                    : "🎬 一键生成 15 秒微动画"
+                }}
+              </button>
+              <div v-if="microVideoError" class="micro-video-err">
+                {{ microVideoError }}
+              </div>
             </div>
 
             <!-- 所有卡片都在生成中（占位状态） -->
@@ -439,6 +678,14 @@
                   v-else-if="card.cardType === 'quiz'"
                   :quiz-id="card.cardId"
                   @answered="onQuizAnswered"
+                />
+                <!-- 15秒微动画卡片 -->
+                <MicroVideoCard
+                  v-else-if="card.cardType === 'micro_video'"
+                  :lesson-id="card.cardId"
+                  :title="card.title"
+                  @ask="handleMicroVideoAsk"
+                  @updated="onMicroVideoUpdated(card, $event)"
                 />
               </div>
             </template>
@@ -514,6 +761,7 @@
                           {
                             viz: "互动",
                             quiz: "练习",
+                            micro_video: "微动画",
                           }[card.cardType] || "卡片"
                         }}
                       </div>
@@ -537,6 +785,7 @@
                           html: "知识卡片",
                           viz: "交互可视化",
                           quiz: "做题",
+                          micro_video: "15秒微动画",
                         }[card.cardType] || card.cardType
                       }}
                     </div>
@@ -687,7 +936,8 @@
                           :class="ev.type"
                           :style="
                             ev.type === 'node_created' ||
-                            ev.type === 'node_exists'
+                            ev.type === 'node_exists' ||
+                            ev.type === 'file_created'
                               ? 'cursor:pointer'
                               : ''
                           "
@@ -695,7 +945,9 @@
                             ev.type === 'node_created' ||
                             ev.type === 'node_exists'
                               ? $router.push('/graph')
-                              : null
+                              : ev.type === 'file_created'
+                                ? jumpToCardByFileId(ev.fileId)
+                                : null
                           "
                         >
                           <template v-if="ev.type === 'node_created'"
@@ -705,7 +957,7 @@
                             >🧠 节点已存在：{{ ev.title }}</template
                           >
                           <template v-else-if="ev.type === 'file_created'"
-                            >📄 生成文件</template
+                            >📄 {{ getCardTitleByFileId(ev.fileId) }}</template
                           >
                           <template v-else-if="ev.type === 'mastery_updated'"
                             >📈 掌握度 +{{
@@ -751,34 +1003,55 @@
               v-for="q in contextQuicks.slice(0, 2)"
               :key="q"
               class="qb-chip"
+              :disabled="
+                isGenerating || phase === 'generating' || hasUnansweredQuiz
+              "
               @click="sendMessage(q)"
             >
               {{ q }}
             </button>
-            <button class="qb-chip" @click="sendMessage('给一个可视化例子')">
+            <button
+              class="qb-chip"
+              :disabled="
+                isGenerating || phase === 'generating' || hasUnansweredQuiz
+              "
+              @click="sendMessage('给一个可视化例子')"
+            >
               给一个可视化例子
             </button>
             <!-- 快捷反馈（issue #76/#69） -->
             <button
               class="qb-chip"
+              :disabled="
+                isGenerating || phase === 'generating' || hasUnansweredQuiz
+              "
               @click="sendMessage('讲得短一点，只保留核心结论')"
             >
               短一点
             </button>
             <button
               class="qb-chip"
+              :disabled="
+                isGenerating || phase === 'generating' || hasUnansweredQuiz
+              "
               @click="sendMessage('举个例子说明刚才的内容')"
             >
               举个例子
             </button>
             <button
               class="qb-chip"
+              :disabled="
+                isGenerating || phase === 'generating' || hasUnansweredQuiz
+              "
               @click="sendMessage('我没听懂，换个更通俗的方式再讲一遍')"
             >
               没听懂
             </button>
             <button
               class="qb-chip"
+              :disabled="
+                isGenerating || phase === 'generating' || hasUnansweredQuiz
+              "
               @click="sendMessage('出一道小题让我练一下刚学的内容')"
             >
               出题练一下
@@ -909,152 +1182,20 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted, onUnmounted } from "vue";
-import { useRoute, onBeforeRouteLeave } from "vue-router";
-import { sessionApi, api } from "@/api";
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from "vue";
+import { useRoute, useRouter, onBeforeRouteLeave } from "vue-router";
+import { sessionApi, api, videoLearningApi } from "@/api";
 import { useAuth } from "@/composables/useAuth.js";
 import ThinkBlock from "@/components/chat/ThinkBlock.vue";
 import ToolCallBlock from "@/components/chat/ToolCallBlock.vue";
 import HtmlCard from "@/components/HtmlCard/HtmlCard.vue";
 import VizCard from "@/components/VizCard/VizCard.vue";
+import MicroVideoCard from "@/components/MicroVideoCard/MicroVideoCard.vue";
 import { QuizCard } from "@/components/QuizCard/index.js";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
-import katex from "katex";
-import "katex/dist/katex.min.css";
-
-// 配置 marked
-marked.setOptions({ breaks: true, gfm: true });
-
-/**
- * 将 LaTeX 公式渲染为 KaTeX HTML，再交给 marked 处理 markdown。
- * 支持的公式语法：
- *   行内：$...$  或  \(...\)
- *   块级：$$...$$  或  \[...\]
- */
-function renderLatex(text) {
-  if (!text) return "";
-
-  // 占位符映射，避免 marked 破坏 KaTeX 输出的 HTML
-  const placeholders = [];
-  function hold(html) {
-    const id = `%%KATEX_${placeholders.length}%%`;
-    placeholders.push(html);
-    return id;
-  }
-
-  // 1. 块级公式：$$...$$ （可跨行）
-  let result = text.replace(/\$\$(\s*[\s\S]+?\s*)\$\$/g, (_, expr) => {
-    try {
-      return hold(
-        katex.renderToString(expr.trim(), {
-          displayMode: true,
-          throwOnError: false,
-        }),
-      );
-    } catch {
-      return _;
-    }
-  });
-
-  // 2. 块级公式：\[...\] （可跨行）
-  result = result.replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) => {
-    try {
-      return hold(
-        katex.renderToString(expr.trim(), {
-          displayMode: true,
-          throwOnError: false,
-        }),
-      );
-    } catch {
-      return _;
-    }
-  });
-
-  // 3. 行内公式：\(...\)
-  result = result.replace(/\\\((.+?)\\\)/g, (_, expr) => {
-    try {
-      return hold(
-        katex.renderToString(expr.trim(), {
-          displayMode: false,
-          throwOnError: false,
-        }),
-      );
-    } catch {
-      return _;
-    }
-  });
-
-  // 4. 行内公式：$...$ （不匹配 $$，不跨行）
-  result = result.replace(
-    /(?<!\$)\$(?!\$)([^\n$]+?)(?<!\$)\$(?!\$)/g,
-    (_, expr) => {
-      try {
-        return hold(
-          katex.renderToString(expr.trim(), {
-            displayMode: false,
-            throwOnError: false,
-          }),
-        );
-      } catch {
-        return _;
-      }
-    },
-  );
-
-  // 5. 还原占位符
-  for (let i = 0; i < placeholders.length; i++) {
-    result = result.replace(`%%KATEX_${i}%%`, placeholders[i]);
-  }
-
-  return result;
-}
-
-// 将 markdown + LaTeX 转为安全 HTML
-function renderMd(text) {
-  if (!text) return "";
-  // 先处理 LaTeX 公式，再渲染 markdown
-  const withLatex = renderLatex(text);
-  // DOMPurify 需要放行 KaTeX 的 HTML 标签和属性
-  return DOMPurify.sanitize(marked.parse(withLatex), {
-    ADD_TAGS: [
-      "span",
-      "math",
-      "semantics",
-      "mrow",
-      "mi",
-      "mo",
-      "mn",
-      "msup",
-      "msub",
-      "mfrac",
-      "mtext",
-      "annotation",
-      "mover",
-      "munder",
-      "mtable",
-      "mtr",
-      "mtd",
-      "mspace",
-      "msqrt",
-      "mroot",
-      "menclose",
-    ],
-    ADD_ATTR: [
-      "class",
-      "style",
-      "mathvariant",
-      "encoding",
-      "displaystyle",
-      "scriptlevel",
-      "xmlns",
-      "aria-hidden",
-      "role",
-    ],
-  });
-}
+import { renderMd } from "@/composables/useMarkdown.js";
 
 const route = useRoute();
+const router = useRouter();
 const { userName: authUserName } = useAuth();
 // 用户名称首字母（大写）
 const userInitial = computed(() => {
@@ -1069,19 +1210,87 @@ const currentTopic = ref("");
 const topicInput = ref("");
 const topicFocused = ref(false);
 const topicInputEl = ref(null);
-const selectedMode = ref("chat"); // 'chat' | 'immersive'
+const selectedMode = ref("chat"); // 'chat' | 'immersive' | 'video'
+const videoLearningAllowed = ref(false);
+const creatingMicroVideo = ref(false);
+const microVideoError = ref("");
+const videoMode = ref("long");
+const videoGenre = ref("concept");
+const videoStyle = ref("auto");
+const videoConfirmScript = ref(false);
+const showVideoAdvanced = ref(false);
+const videoPrefSummary = computed(() => {
+  const styleLabel =
+    videoStyle.value === "intuitive"
+      ? "直观类比"
+      : videoStyle.value === "rigorous"
+        ? "严谨推导"
+        : "跟随画像";
+  if (videoMode.value === "micro") {
+    return `风格：${styleLabel}`;
+  }
+  const genreLabel =
+    videoGenre.value === "problem" ? "经典题目拆解" : "知识原理解讲";
+  const parts = [genreLabel, styleLabel];
+  if (videoConfirmScript.value) parts.push("先确认剧本");
+  return `当前设置：${parts.join(" · ")}`;
+});
 const enableAudio = ref(false);
 const enableExercises = ref(true);
 const genProgress = ref(0);
 const genStage = ref(-1);
 
-// 消费来自知识图谱页面的 topic 参数（如 /chat?topic=递归算法）
-// 或来自学习历史页面的 session_id 参数（如 /chat?session_id=xxx，恢复历史会话）
-onMounted(async () => {
-  const sessionId = route.query.session_id;
-  const topic = route.query.topic;
+function escapeUserHtml(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br />");
+}
+
+function formatUserMsgDisplay(raw) {
+  const cleaned = String(raw || "")
+    .replace(/^【来自视频学习[\s\S]*?】\s*/g, "")
+    .trim();
+  if (!cleaned) return "";
+
+  // 单题自动提交汇总：气泡内展示精炼结果，完整题干与四选项已发给后端 Agent
+  const singleMatch = cleaned.match(/^我完成了一道([^：:\n]+)[：:]/);
+  if (singleMatch) {
+    const typeLabel = singleMatch[1].trim();
+    const ansMatch = cleaned.match(/我的答案[：:]\s*([^\n]+)/);
+    const verdictMatch = cleaned.match(/(回答正确\s*✓|回答错误\s*✗[^\n]*)/);
+    let ans = (ansMatch?.[1] || "").trim();
+    if (ans.length > 42) ans = `${ans.slice(0, 42)}…`;
+    const verdict = (verdictMatch?.[1] || "").trim();
+    const parts = [`已完成一道${typeLabel}`];
+    if (ans) parts.push(`我的答案：${ans}`);
+    if (verdict) parts.push(verdict);
+    return parts.join(" · ");
+  }
+
+  // 多题自动提交汇总
+  const batchMatch = cleaned.match(
+    /^我完成了本轮\s*(\d+)\s*道练习题（答对\s*(\d+)\s*题）/,
+  );
+  if (batchMatch) {
+    return `已完成本轮 ${batchMatch[1]} 道练习题（答对 ${batchMatch[2]}/${batchMatch[1]} 题）`;
+  }
+
+  return cleaned;
+}
+
+async function applyRouteEntry() {
+  const sessionId = route.query.session_id
+    ? String(route.query.session_id)
+    : "";
+  const topic = route.query.topic ? String(route.query.topic) : "";
 
   if (sessionId) {
+    if (sessionId === currentSessionId.value && phase.value === "learning") {
+      return;
+    }
+    resetToIdle();
     // 恢复历史会话
     try {
       const detail = await sessionApi.getById(sessionId);
@@ -1093,31 +1302,46 @@ onMounted(async () => {
       const isImmersiveSession = (detail.title || "").startsWith("[AI课程]");
 
       if (isImmersiveSession) {
-        // AI 主导学习已拆分到 ImmersiveView，重定向过去
-        window.location.replace(
-          `/immersive?session_id=${detail.id}&topic=${encodeURIComponent(detail.topic || detail.title?.replace("[AI课程] ", "") || "")}`,
-        );
+        // AI 主导学习已拆分到 ImmersiveView，使用 Hash 路由重定向避免 404
+        router.replace({
+          path: "/immersive",
+          query: {
+            session_id: detail.id,
+            topic: detail.topic || detail.title?.replace("[AI课程] ", "") || "",
+          },
+        });
         return;
       } else {
         // ── 恢复人机交互学习 ──
         phase.value = "learning";
 
-        // 还原消息列表（assistant 消息渲染 markdown）
-        messages.value = (detail.messages || []).map((m) => ({
-          role: m.role,
-          content: m.content,
-          html: m.role === "assistant" ? renderMd(m.content) : m.content,
-          ready: true, // 历史消息直接可见，不需要淡入动画
-          time: m.created_at
-            ? new Date(m.created_at).toLocaleTimeString("zh-CN", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })
-            : "",
-          steps: [], // 兼容旧数据
-          stepBlocks: [],
-          events: [],
-        }));
+        // 还原消息列表（精简自动提交的答题长文本、过滤空 AI 气泡、assistant 消息渲染 markdown）
+        messages.value = (detail.messages || [])
+          .map((m) => {
+            const cleaned =
+              m.role === "user"
+                ? formatUserMsgDisplay(m.content)
+                : String(m.content || "").trim();
+            return {
+              role: m.role,
+              content: cleaned,
+              html:
+                m.role === "assistant"
+                  ? renderMd(cleaned)
+                  : escapeUserHtml(cleaned),
+              ready: true, // 历史消息直接可见，不需要淡入动画
+              time: m.created_at
+                ? new Date(m.created_at).toLocaleTimeString("zh-CN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "",
+              steps: [], // 兼容旧数据
+              stepBlocks: [],
+              events: [],
+            };
+          })
+          .filter((m) => m.content);
 
         // 恢复历史卡片
         if (detail.files && detail.files.length > 0) {
@@ -1130,21 +1354,35 @@ onMounted(async () => {
     } catch (e) {
       console.warn("恢复会话失败:", e.message);
       if (topic) {
-        topicInput.value = String(topic);
+        topicInput.value = topic;
         nextTick(() => startLearning());
       }
     }
   } else if (topic) {
-    topicInput.value = String(topic);
-    // 如果 mode=immersive，重定向到 ImmersiveView
+    // 如果 mode=immersive，使用路由重定向到 ImmersiveView
     if (route.query.mode === "immersive") {
-      window.location.replace(`/immersive?topic=${encodeURIComponent(topic)}`);
+      router.replace({ path: "/immersive", query: { topic } });
       return;
-    } else {
-      nextTick(() => startLearning());
     }
+    if (topic === currentTopic.value && phase.value === "learning") return;
+    resetToIdle();
+    topicInput.value = topic;
+    nextTick(() => startLearning());
   }
-});
+}
+
+// 消费来自知识图谱页面的 topic 参数（如 /chat?topic=递归算法）
+// 或来自学习历史页面的 session_id 参数（如 /chat?session_id=xxx，恢复历史会话）
+onMounted(applyRouteEntry);
+
+watch(
+  () => [route.query.session_id, route.query.topic, route.query.mode],
+  ([sid, topic]) => {
+    if (sid || topic) {
+      applyRouteEntry();
+    }
+  },
+);
 
 // ── 起始页：漂浮云朵主题（支持个性化推荐） ─────────────────────────────────
 const defaultSuggestions = [
@@ -1187,12 +1425,12 @@ const layoutPositions = [
   { top: "62%", left: "1%" },
   { top: "78%", left: "5%" },
   { top: "90%", left: "12%" },
-  { top: "6%", right: "6%" },
-  { top: "24%", right: "2%" },
-  { top: "44%", right: "4%" },
-  { top: "64%", right: "1%" },
+  { top: "14%", right: "5%" },
+  { top: "30%", right: "2%" },
+  { top: "47%", right: "4%" },
+  { top: "65%", right: "1%" },
   { top: "80%", right: "6%" },
-  { top: "92%", right: "14%" },
+  { top: "91%", right: "14%" },
 ];
 
 // 伪随机：同档内再加一点差异，视觉不整齐划一
@@ -1225,6 +1463,9 @@ const clouds = computed(() =>
 const currentSessionId = ref(null);
 let sessionStartTime = null; // 进入会话时记录，离开时计算时长
 let sseController = null; // 用于取消 SSE 请求
+// 会话代次：每次 resetToIdle 自增。进行中的 sendMessage 据此识别“自己已被重置”，
+// 不再向新会话写消息，也不再释放新会话的发送锁。
+let sessionEpoch = 0;
 
 async function startLearning() {
   if (!topicInput.value.trim()) return;
@@ -1340,20 +1581,70 @@ function addCardPlaceholder(slotId, title, cardType = "html") {
   return idx;
 }
 
-/** 更新占位卡片的阶段文字 */
+/** 清理内部路径（如 /var/folders/... /Users/... /tmp/...）避免泄漏给用户 */
+function sanitizeUserText(text) {
+  return String(text || "")
+    .replace(
+      /(?:\/(?:var\/folders|private\/var|tmp|Users|home)\/[^\s"'`<>)\]},]+)/g,
+      "[临时文件]",
+    )
+    .trim();
+}
+
+function getCardTitleByFileId(fileId) {
+  if (!fileId) return "知识卡片";
+  const matched = cards.value.find(
+    (c) => c.cardId === fileId || c.slotId === fileId,
+  );
+  return matched?.title || "知识卡片";
+}
+
+function jumpToCardByFileId(fileId) {
+  if (!fileId) return;
+  const idx = cards.value.findIndex(
+    (c) => c.cardId === fileId || c.slotId === fileId,
+  );
+  if (idx >= 0) selectCard(idx);
+}
+
+/** 更新占位卡片的阶段文字（屏蔽原始 JSON 与本地路径） */
 function updateCardSlotStage(slotId, content) {
   const idx = pendingCardSlots.get(slotId);
   if (idx === undefined) return;
   const card = cards.value[idx];
   if (!card?.loading) return;
   let stage = card.stage;
-  let stageLabel = content;
-  if (content.includes("正在生成知识卡片") || content.includes("正在生成")) {
+  let stageLabel = card.stageLabel || "正在生成...";
+  const raw = typeof content === "string" ? content.trim() : "";
+  if (raw.startsWith("{") && raw.endsWith("}")) {
+    try {
+      const obj = JSON.parse(raw);
+      if (obj?.type === "think_chunk" || obj?.type === "thinking") {
+        stageLabel = "正在构思卡片内容...";
+      } else if (obj?.type === "tool_call") {
+        stageLabel = "正在绘制图解与排版...";
+      } else if (obj?.type === "tool_result") {
+        stageLabel = "正在校对卡片细节...";
+      }
+      cards.value[idx] = { ...card, stage, stageLabel };
+      return;
+    } catch {
+      /* 非完整 JSON，继续降级处理 */
+    }
+  }
+  if (raw.includes("正在生成知识卡片") || raw.includes("正在生成")) {
     stage = "generating";
     stageLabel = "正在生成...";
-  } else if (content.includes("卡片生成完成") || content.includes("生成完成")) {
+  } else if (raw.includes("卡片生成完成") || raw.includes("生成完成")) {
     stage = "done";
     stageLabel = "生成完成";
+  } else if (
+    raw &&
+    !raw.startsWith("{") &&
+    !raw.includes("/var/folders") &&
+    !raw.includes("/tmp/")
+  ) {
+    stageLabel = sanitizeUserText(raw).slice(0, 36);
   }
   cards.value[idx] = { ...card, stage, stageLabel };
 }
@@ -1381,6 +1672,97 @@ function resolveCardSlot(slotId, cardId, title, cardType, nodeIds = []) {
   }
 }
 
+/** 工具调用失败时清理占位卡片，避免残留无限 loading 骨架 */
+function removeCardSlot(slotId) {
+  const idx = pendingCardSlots.get(slotId);
+  if (idx === undefined) return;
+  cards.value.splice(idx, 1);
+  pendingCardSlots.delete(slotId);
+  for (const [k, v] of pendingCardSlots.entries()) {
+    if (v > idx) pendingCardSlots.set(k, v - 1);
+  }
+  if (currentCardIndex.value >= cards.value.length) {
+    currentCardIndex.value = Math.max(0, cards.value.length - 1);
+  }
+}
+
+/** 从当前对话上下文一键生成 15 秒微动画 */
+async function createChatMicroVideo() {
+  if (creatingMicroVideo.value || !videoLearningAllowed.value) return;
+  creatingMicroVideo.value = true;
+  microVideoError.value = "";
+  const epoch = sessionEpoch;
+  try {
+    const activeCard = currentCard.value;
+    const rawTopic =
+      (activeCard &&
+        activeCard.cardType !== "micro_video" &&
+        activeCard.title) ||
+      currentTopic.value ||
+      "当前知识点";
+    const topic = String(rawTopic).trim().slice(0, 100) || "当前知识点";
+    const recentMsgs = messages.value
+      .slice(-4)
+      .map(
+        (m) =>
+          `${m.role === "user" ? "用户" : "导师"}：${String(m.content || "").trim()}`,
+      )
+      .filter((s) => s.length > 4)
+      .join("\n")
+      .slice(0, 1200);
+    const created = await videoLearningApi.createMicro({
+      topic,
+      contextSummary: recentMsgs,
+      sessionId: currentSessionId.value || null,
+      duration: 16,
+    });
+    if (epoch !== sessionEpoch || phase.value !== "learning") return;
+    if (created?.id) {
+      cards.value.push({
+        slotId: created.id,
+        cardId: created.id,
+        cardType: "micro_video",
+        title: created.title || topic,
+        loading: false,
+        stage: "done",
+        stageLabel: "",
+      });
+      currentCardIndex.value = cards.value.length - 1;
+    }
+  } catch (err) {
+    if (epoch !== sessionEpoch) return;
+    microVideoError.value = err?.message || "启动微动画失败，请稍后重试";
+    if (cards.value.length > 0) {
+      messages.value.push({
+        role: "assistant",
+        content: `微动画启动未成功：${microVideoError.value}`,
+        html: renderMd(`微动画启动未成功：${microVideoError.value}`),
+        ready: true,
+        time: now(),
+      });
+      nextTick(() => scrollBottom());
+    }
+  } finally {
+    creatingMicroVideo.value = false;
+  }
+}
+
+function onMicroVideoUpdated(card, lesson) {
+  if (!lesson?.title || !card) return;
+  if (card.title !== lesson.title) {
+    card.title = lesson.title;
+  }
+}
+
+function handleMicroVideoAsk(promptText) {
+  if (!promptText) return;
+  if (isGenerating.value) {
+    inputText.value = promptText;
+    return;
+  }
+  sendMessage(promptText);
+}
+
 /** 恢复历史会话时加载已有卡片 */
 function loadSessionCards(files) {
   // 后端 file_type 枚举 → 前端 cardType
@@ -1389,6 +1771,7 @@ function loadSessionCards(files) {
     pdf_card: "html", // PDF 卡片暂复用 html 渲染逻辑
     viz: "viz",
     quiz: "quiz",
+    micro_video: "micro_video",
   };
   for (const f of files) {
     if (!f.file_id) continue;
@@ -1399,6 +1782,7 @@ function loadSessionCards(files) {
       cardId: f.file_id,
       cardType,
       title: f.title || f.file_id,
+      nodeIds: Array.isArray(f.node_ids) ? f.node_ids : [],
       loading: false,
       stage: "done",
       stageLabel: "",
@@ -1411,6 +1795,57 @@ function selectCard(idx) {
   const card = cards.value[idx];
   if (!card || card.loading) return;
   currentCardIndex.value = idx;
+}
+
+const readyCardIndices = computed(() =>
+  cards.value.reduce((acc, c, i) => {
+    if (!c.loading) acc.push(i);
+    return acc;
+  }, []),
+);
+
+const activeReadyPos = computed(() => {
+  const ready = readyCardIndices.value;
+  if (!ready.length) return 0;
+  const pos = ready.indexOf(currentCardIndex.value);
+  return pos >= 0 ? pos + 1 : ready.length;
+});
+
+function stepCard(delta) {
+  const ready = readyCardIndices.value;
+  if (!ready.length) return;
+  const curPos = ready.indexOf(currentCardIndex.value);
+  const nextPos = Math.min(
+    ready.length - 1,
+    Math.max(0, (curPos >= 0 ? curPos : ready.length - 1) + delta),
+  );
+  currentCardIndex.value = ready[nextPos];
+}
+
+async function onVizCompleted(card, payload) {
+  if (!card) return;
+  card.completed = true;
+  const nodeIds = Array.isArray(card.nodeIds)
+    ? card.nodeIds.filter(Boolean)
+    : [];
+  if (!nodeIds.length) return;
+  await Promise.allSettled(
+    nodeIds.map((nodeId) =>
+      api.post("/api/learning-map/evidence", {
+        node_id: String(nodeId),
+        source_type: "experience",
+        source_id: String(card.cardId || ""),
+        activity_type: "operate",
+        score: 0.65,
+        payload: {
+          title: card.title || "",
+          ...(payload && typeof payload === "object" ? payload : {}),
+        },
+        assessment_method: "self_report",
+        verified_by: "system",
+      }),
+    ),
+  );
 }
 
 // ── 幻灯片（保留兼容） ────────────────────────────────────────────
@@ -1468,10 +1903,14 @@ function resetToIdle() {
     sessionStartTime = null;
   }
   currentSessionId.value = null;
+  sessionEpoch += 1;
   if (sseController) {
     sseController.abort();
     sseController = null;
   }
+  // 取消不会触发 onDone/onError，必须在此显式释放发送锁，否则无法开启新对话
+  isThinking.value = false;
+  isGenerating.value = false;
   phase.value = "idle";
   slides.value = [];
   cards.value = [];
@@ -1494,6 +1933,14 @@ function handleBeforeUnload(e) {
 
 onMounted(() => {
   window.addEventListener("beforeunload", handleBeforeUnload);
+  videoLearningApi
+    .getAccess()
+    .then((res) => {
+      videoLearningAllowed.value = Boolean(res?.allowed);
+    })
+    .catch(() => {
+      videoLearningAllowed.value = false;
+    });
 });
 onUnmounted(() => {
   if (sseController) sseController.abort();
@@ -1533,7 +1980,7 @@ const contextQuicks = computed(() => {
       plan: ["哪个阶段最难？", "如何调整学习顺序？"],
       quiz: ["解释这道题的思路", "相关知识点还有哪些？"],
       summary: ["深入讲解某个知识点", "出5道综合练习题", "生成复习计划"],
-    }[type] || ["帮我解释当前内容", "出一道练习题", "有什么学习建议？"]
+    }[type] || ["帮我解释当前内容", "举个生活中的类比", "有什么学习建议？"]
   );
 });
 
@@ -1645,10 +2092,18 @@ async function sendMessage(text) {
   if (!text.trim() || phase.value === "generating" || isGenerating.value)
     return;
   isGenerating.value = true;
-  messages.value.push({ role: "user", content: text, time: now() });
+  const epoch = sessionEpoch;
+  const display = formatUserMsgDisplay(text);
+  messages.value.push({
+    role: "user",
+    content: display,
+    html: escapeUserHtml(display),
+    time: now(),
+  });
   inputText.value = "";
   if (inputBox.value) inputBox.value.style.height = "auto";
   await nextTick();
+  if (epoch !== sessionEpoch) return; // 等待期间会话已被重置
   scrollBottom();
 
   // 添加 thinking 占位
@@ -1661,6 +2116,7 @@ async function sendMessage(text) {
     time: "",
   });
   await nextTick();
+  if (epoch !== sessionEpoch) return;
   scrollBottom();
 
   // 有后端会话才能发送
@@ -1670,6 +2126,9 @@ async function sendMessage(text) {
     await sendLocal("会话未创建，请重新开始学习。");
   }
 
+  // 被重置的旧请求收尾：isGenerating 已由 resetToIdle 释放，
+  // 且可能已被新会话的请求重新占用，这里不能再动。
+  if (epoch !== sessionEpoch) return;
   isThinking.value = false;
   isGenerating.value = false;
   await nextTick();
@@ -1679,6 +2138,17 @@ async function sendMessage(text) {
 // 真实 SSE 流式请求
 async function sendWithSSE(text) {
   return new Promise((resolve) => {
+    // 本次请求是否已收尾（完成 / 出错 / 被取消）。收尾后旧流迟到的事件一律忽略，
+    // 避免按 idx 写入已被重置的 messages。
+    let controller = null;
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      controller?.signal.removeEventListener("abort", settle);
+      if (sseController === controller) sseController = null;
+      resolve();
+    };
     let fullContent = "";
     const idx = messages.value.length - 1;
 
@@ -1738,24 +2208,126 @@ async function sendWithSSE(text) {
     // 工具名称映射
     const toolLabels = {
       search_nodes: "搜索知识节点",
+      kg_search: "检索知识图谱",
+      kg_resolve: "关联知识节点",
+      get_user_kg_summary: "查看知识大脑",
       get_node: "获取节点详情",
       create_node: "创建知识节点",
       update_node: "更新节点",
       update_mastery: "更新掌握度",
       create_quiz: "生成测验题",
       generate_html_card: "生成知识卡片",
+      generate_card: "生成知识卡片",
       generate_interactive_viz: "生成交互可视化",
-      tavily_search: "网络搜索",
+      generate_micro_video: "生成 15 秒微动画",
+      smart_search: "联网搜索",
+      search_web: "联网搜索",
+      tavily_search: "联网搜索",
       arxiv_search: "搜索论文",
       web_fetch: "获取网页",
       read_file: "读取文件",
+      read_document: "阅读资料",
+      list_documents: "查看资料库",
       list_dir: "列出目录",
+    };
+
+    const HIDDEN_ARGS_TOOLS = new Set([
+      "create_quiz",
+      "generate_html_card",
+      "generate_card",
+      "generate_interactive_viz",
+    ]);
+    const QUIET_LOOKUP_TOOLS = new Set([
+      "search_nodes",
+      "kg_search",
+      "kg_resolve",
+      "get_node",
+      "get_user_kg_summary",
+      "list_documents",
+      "list_dir",
+    ]);
+    const UUID_ONLY_RE =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    const isToolErrorResult = (result) => {
+      if (result == null) return false;
+      if (typeof result === "object") {
+        return Boolean(result.error || result.ok === false);
+      }
+      const s = String(result).trim();
+      return /^error[:：\s]/i.test(s) || /^失败[:：\s]/.test(s);
+    };
+
+    const formatToolResultSummary = (tool, result) => {
+      if (result == null) return "已完成";
+      if (typeof result === "object") {
+        if (result.error)
+          return sanitizeUserText(String(result.error)).slice(0, 120);
+        if (result.message)
+          return sanitizeUserText(result.message).slice(0, 100);
+        if (result.title) return `已生成「${result.title}」`;
+        if (result.file_id) return "知识卡片已生成";
+        if (result.quiz_id) return "练习题已生成";
+        if (result.lesson_id) return "微动画任务已创建";
+        return "已完成";
+      }
+      const str = String(result).trim();
+      if (tool === "generate_interactive_viz" && UUID_ONLY_RE.test(str)) {
+        return "交互可视化已生成";
+      }
+      if (str.startsWith("{") || str.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(str);
+          if (Array.isArray(parsed)) return `已返回 ${parsed.length} 条结果`;
+          return formatToolResultSummary(tool, parsed);
+        } catch {
+          return "已完成";
+        }
+      }
+      const cleaned = sanitizeUserText(str);
+      return cleaned.slice(0, 100) + (cleaned.length > 100 ? "…" : "");
     };
 
     // 标志：是否已经有过工具调用（用于区分思考轮 vs 最终回复轮）
     let hasToolCall = false;
+    // 流式分片渲染节流：每帧最多执行一次完整 Markdown+KaTeX 解析与 DOM 更新
+    let streamRafId = 0;
+    let pendingContentRender = false;
+    let pendingStepBlocksUpdate = false;
+    let pendingReady = false;
 
-    sseController = sessionApi.streamMessage(currentSessionId.value, text, {
+    const flushStreamRender = () => {
+      if (streamRafId) {
+        cancelAnimationFrame(streamRafId);
+        streamRafId = 0;
+      }
+      if (!pendingContentRender && !pendingStepBlocksUpdate) return;
+      const patch = {};
+      if (pendingContentRender) {
+        patch.content = fullContent;
+        patch.html = renderMd(fullContent);
+        patch.time = now();
+        if (pendingReady) patch.ready = true;
+      }
+      if (pendingStepBlocksUpdate) {
+        patch.stepBlocks = [...messages.value[idx].stepBlocks];
+      }
+      pendingContentRender = false;
+      pendingStepBlocksUpdate = false;
+      pendingReady = false;
+      updateMsg(patch);
+      scrollBottom();
+    };
+
+    const scheduleStreamRender = () => {
+      if (streamRafId) return;
+      streamRafId = requestAnimationFrame(() => {
+        streamRafId = 0;
+        flushStreamRender();
+      });
+    };
+
+    const callbacks = {
       // ── 流式分片事件 ──────────────────────────────────────────
       onThinkChunk: (delta, step) => {
         if (debugMode) console.log("[DEBUG] onThinkChunk:", { step, delta });
@@ -1763,21 +2335,16 @@ async function sendWithSSE(text) {
         const isReplyRound = blk.toolCalls.length === 0 && hasToolCall;
         if (!hasToolCall || isReplyRound) {
           fullContent += delta;
-          // 流式输出时直接显示（不等 ready），用 msg-text--ready 让它始终可见
-          updateMsg({
-            content: fullContent,
-            html: renderMd(fullContent),
-            ready: true,
-            time: now(),
-          });
+          pendingContentRender = true;
+          pendingReady = true;
         }
         // 更新 think 块内容（用于折叠展示思考过程）
         if (!blk.think) {
           blk.think = { status: "running", content: "", collapsed: false };
         }
         blk.think.content += delta;
-        updateMsg({ stepBlocks: [...messages.value[idx].stepBlocks] });
-        scrollBottom();
+        pendingStepBlocksUpdate = true;
+        scheduleStreamRender();
       },
 
       onToolCallChunk: (index, id, tool, argsDelta, step) => {
@@ -1792,20 +2359,23 @@ async function sendWithSSE(text) {
         const blk = getOrCreateBlock(step);
         let tc = blk.toolCalls.find((t) => t.id === id);
         if (!tc) {
+          const hideArgs = HIDDEN_ARGS_TOOLS.has(tool);
           tc = {
             id,
             tool,
             step,
-            status: "pending", // pending → calling → running → done
+            status: "pending", // pending → calling → running → done | error
             title: `${toolLabels[tool] || tool} 调用请求`,
             argsBuf: "",
+            hideArgs,
+            startedAt: Date.now(),
             runLogs: [],
             resultSummary: "",
-            collapsed: false,
+            collapsed: hideArgs || QUIET_LOOKUP_TOOLS.has(tool),
           };
           blk.toolCalls.push(tc);
         }
-        if (argsDelta) tc.argsBuf += argsDelta;
+        if (argsDelta && !tc.hideArgs) tc.argsBuf += argsDelta;
         updateMsg({ stepBlocks: [...messages.value[idx].stepBlocks] });
         scrollBottom();
         // 自动滚动参数区到底部
@@ -1823,11 +2393,20 @@ async function sendWithSSE(text) {
         const tc = getToolCall(id);
         if (!tc) return;
         tc.status = "running";
-        // 解析 content：可能是普通文本，也可能是嵌套 agent 事件
+        // 解析 content：过滤原始代码、评审 JSON、裸 UUID 等噪声，仅保留可读阶段进度
         const logEntry = parseRunContent(content);
-        tc.runLogs.push(logEntry);
-        // generate_html_card：更新占位卡片的阶段文字
-        if (tool === "generate_html_card" && typeof content === "string") {
+        if (logEntry && logEntry.text) {
+          const prev = tc.runLogs[tc.runLogs.length - 1];
+          if (!prev || prev.text !== logEntry.text) {
+            tc.runLogs.push(logEntry);
+          }
+        }
+        // generate_html_card / generate_interactive_viz：更新占位卡片的阶段文字
+        if (
+          (tool === "generate_html_card" ||
+            tool === "generate_interactive_viz") &&
+          typeof content === "string"
+        ) {
           updateCardSlotStage(id, content);
         }
         updateMsg({ stepBlocks: [...messages.value[idx].stepBlocks] });
@@ -1838,16 +2417,13 @@ async function sendWithSSE(text) {
       onTextChunk: (delta) => {
         if (debugMode) console.log("[DEBUG] onTextChunk:", { delta });
         fullContent += delta;
-        updateMsg({
-          content: fullContent,
-          html: renderMd(fullContent),
-          time: now(),
-        });
-        scrollBottom();
+        pendingContentRender = true;
+        scheduleStreamRender();
       },
 
       // ── 汇总事件 ─────────────────────────────────────────────
       onThinking: (content, step) => {
+        flushStreamRender();
         if (debugMode)
           console.log("[DEBUG] onThinking:", {
             step,
@@ -1867,6 +2443,7 @@ async function sendWithSSE(text) {
       },
 
       onToolCall: (id, tool, args, step) => {
+        flushStreamRender();
         if (debugMode)
           console.log("[DEBUG] onToolCall:", { id, tool, step, args });
         // 有工具调用 → 当前轮是思考轮，清空 fullContent，标记已有工具调用
@@ -1875,6 +2452,7 @@ async function sendWithSSE(text) {
         updateMsg({ content: "", html: "", time: now() });
         const blk = getOrCreateBlock(step);
         let tc = blk.toolCalls.find((t) => t.id === id);
+        const hideArgs = HIDDEN_ARGS_TOOLS.has(tool);
         if (!tc) {
           tc = {
             id,
@@ -1882,17 +2460,26 @@ async function sendWithSSE(text) {
             step,
             status: "calling",
             title: `正在调用：${toolLabels[tool] || tool}`,
-            argsBuf:
-              typeof args === "string" ? args : JSON.stringify(args, null, 2),
+            argsBuf: hideArgs
+              ? ""
+              : typeof args === "string"
+                ? args
+                : JSON.stringify(args, null, 2),
+            hideArgs,
+            startedAt: Date.now(),
             runLogs: [],
             resultSummary: "",
-            collapsed: false,
+            collapsed: QUIET_LOOKUP_TOOLS.has(tool) || tool === "create_quiz",
           };
           blk.toolCalls.push(tc);
         } else {
           tc.status = "calling";
           tc.title = `正在调用：${toolLabels[tool] || tool}`;
-          if (!tc.argsBuf) {
+          tc.hideArgs = hideArgs;
+          if (!tc.startedAt) tc.startedAt = Date.now();
+          if (hideArgs) {
+            tc.argsBuf = "";
+          } else if (!tc.argsBuf) {
             tc.argsBuf =
               typeof args === "string" ? args : JSON.stringify(args, null, 2);
           }
@@ -1910,6 +2497,21 @@ async function sendWithSSE(text) {
             (typeof args === "string" ? JSON.parse(args || "{}") : args || {})
               .title || "交互可视化";
           addCardPlaceholder(id, cardTitle, "viz");
+        }
+        // generate_micro_video：立即插入微动画占位卡片
+        if (tool === "generate_micro_video") {
+          let parsedArgs;
+          try {
+            parsedArgs =
+              typeof args === "string" ? JSON.parse(args || "{}") : args || {};
+          } catch {
+            parsedArgs = {};
+          }
+          addCardPlaceholder(
+            id,
+            parsedArgs.topic || "15秒微动画",
+            "micro_video",
+          );
         }
         // create_quiz：立即插入 quiz 占位卡片，右侧只保留短引导
         if (tool === "create_quiz") {
@@ -1940,14 +2542,13 @@ async function sendWithSSE(text) {
             return blk.toolCalls.find((t) => t.tool === tool);
           })();
         if (tc) {
-          tc.status = "done";
-          tc.title = `✓ ${toolLabels[tool] || tool}`;
+          const failed = isToolErrorResult(result);
+          tc.status = failed ? "error" : "done";
+          tc.title = failed
+            ? `${toolLabels[tool] || tool}（未完成）`
+            : toolLabels[tool] || tool;
           tc.collapsed = true; // 完成后自动折叠
-          // 生成结果摘要（截取前 120 字符）
-          const resultStr =
-            typeof result === "string" ? result : JSON.stringify(result);
-          tc.resultSummary =
-            resultStr.slice(0, 120) + (resultStr.length > 120 ? "…" : "");
+          tc.resultSummary = formatToolResultSummary(tool, result);
         }
         // 同时把同 step 的 think 块标为 done
         const blk = messages.value[idx].stepBlocks.find((b) => b.step === step);
@@ -1964,9 +2565,11 @@ async function sendWithSSE(text) {
                   ? JSON.parse(args || "{}")
                   : args || {};
               resolveCardSlot(id, data.file_id, cardArgs.title || "", "html");
+            } else {
+              removeCardSlot(id);
             }
           } catch {
-            /* result 不是 JSON，占位卡片保持 loading 状态 */
+            removeCardSlot(id);
           }
         }
         // generate_interactive_viz：result 直接是 viz_id 字符串
@@ -1985,9 +2588,39 @@ async function sendWithSSE(text) {
                 "viz",
                 cardArgs.node_ids || [],
               );
+            } else {
+              removeCardSlot(id);
             }
           } catch {
-            /* 解析失败，占位卡片保持 loading 状态 */
+            removeCardSlot(id);
+          }
+        }
+        // generate_micro_video：解析 lesson_id 并挂载 MicroVideoCard（实时轮询进度）
+        if (tool === "generate_micro_video") {
+          let data;
+          try {
+            data = typeof result === "string" ? JSON.parse(result) : result;
+          } catch {
+            data = null;
+          }
+          if (data?.lesson_id) {
+            let cardArgs;
+            try {
+              cardArgs =
+                typeof args === "string"
+                  ? JSON.parse(args || "{}")
+                  : args || {};
+            } catch {
+              cardArgs = {};
+            }
+            resolveCardSlot(
+              id,
+              data.lesson_id,
+              data.title || cardArgs.topic || "15秒微动画",
+              "micro_video",
+            );
+          } else {
+            removeCardSlot(id);
           }
         }
         // create_quiz：result 包含 quiz_id，关联到占位卡片，并加入当前批次
@@ -2011,9 +2644,11 @@ async function sendWithSSE(text) {
                 answered: false,
                 result: null,
               });
+            } else {
+              removeCardSlot(id);
             }
           } catch {
-            /* 解析失败，占位卡片保持 loading 状态 */
+            removeCardSlot(id);
           }
         }
         // create_node 返回 created:false 时给用户提示
@@ -2037,6 +2672,7 @@ async function sendWithSSE(text) {
       },
 
       onTextReply: (text) => {
+        flushStreamRender();
         if (debugMode) console.log("[DEBUG] onTextReply:", { text });
         if (!fullContent) {
           // 非流式兑底：内容一次性到位，触发淡入动画
@@ -2092,8 +2728,17 @@ async function sendWithSSE(text) {
         updateMsg({ events });
       },
       onDone: () => {
+        flushStreamRender();
         if (debugMode) console.log("[DEBUG] onDone: 请求完成");
-        // 把所有 running/calling/pending 状态标为 done，think 块自动折叠
+        // 清理本轮未关联成功的占位卡片，避免残留无限转圈骨架
+        if (cards.value.some((c) => c.loading)) {
+          cards.value = cards.value.filter((c) => !c.loading);
+          pendingCardSlots.clear();
+          if (currentCardIndex.value >= cards.value.length) {
+            currentCardIndex.value = Math.max(0, cards.value.length - 1);
+          }
+        }
+        // 把所有未结束状态标为 done（保留 error 状态），think 块自动折叠
         const stepBlocks = (messages.value[idx].stepBlocks || []).map(
           (blk) => ({
             ...blk,
@@ -2102,20 +2747,29 @@ async function sendWithSSE(text) {
               : null,
             toolCalls: blk.toolCalls.map((tc) => ({
               ...tc,
-              status: tc.status === "done" ? "done" : "done",
+              status: tc.status === "error" ? "error" : "done",
               collapsed: true,
             })),
           }),
         );
-        // 确保最终回复可见（兑底：如果 text_reply 没有触发 ready）
+        // 若本轮仅完成了工具/卡片产出而模型未追加总结文本，补一句温和引导，避免空消息气泡
+        if (
+          !fullContent.trim() &&
+          (messages.value[idx].events || []).some(
+            (ev) => ev.type === "file_created",
+          )
+        ) {
+          fullContent =
+            "已为你生成本轮学习卡片，可在左侧逐张切换阅读；有任何疑问或想看可视化/做题，随时告诉我。";
+        }
+        // 确保最终回复可见（兜底：如果 text_reply 没有触发 ready）
         updateMsg({
           stepBlocks,
           content: fullContent,
           html: renderMd(fullContent),
           ready: true,
         });
-        sseController = null;
-        resolve();
+        settle();
       },
       onError: async (err) => {
         if (debugMode) {
@@ -2123,9 +2777,25 @@ async function sendWithSSE(text) {
         }
         console.warn("SSE 错误:", err.message);
         await sendLocal(err.message);
-        resolve();
+        settle();
       },
-    });
+    };
+
+    // 取消（abort）既不触发 onDone 也不触发 onError（api 层吞掉 AbortError），
+    // 因此监听 abort 信号来结束本轮等待；收尾后再到达的事件直接丢弃。
+    for (const event of Object.keys(callbacks)) {
+      const callback = callbacks[event];
+      callbacks[event] = (...args) => {
+        if (!settled) return callback(...args);
+      };
+    }
+    controller = sessionApi.streamMessage(
+      currentSessionId.value,
+      text,
+      callbacks,
+    );
+    sseController = controller;
+    controller.signal.addEventListener("abort", settle, { once: true });
   });
 }
 
@@ -2194,29 +2864,63 @@ function scrollLogsRef(id) {
  * content 可能是普通文本，也可能是 JSON 序列化的事件对象
  */
 function parseRunContent(content) {
-  if (!content) return { type: "text", text: "" };
+  if (!content) return null;
+  const nestedToolLabels = {
+    write_file: "写入页面",
+    edit_file: "调整排版",
+    read_file: "读取模板",
+    run_python: "生成图表",
+    generate_image: "绘制插图",
+    generate_teaching_image: "绘制教学配图",
+    draw_math_figure: "绘制数学插图",
+    render_check: "视觉检查",
+  };
   try {
     const obj = typeof content === "string" ? JSON.parse(content) : content;
     if (obj && obj.type) {
       // 嵌套 agent think 事件
       if (obj.type === "think_chunk" || obj.type === "thinking") {
-        return { type: "agent_think", text: obj.delta || obj.content || "" };
+        const text = sanitizeUserText(obj.delta || obj.content || "");
+        if (!text || text.length < 2) return null;
+        return {
+          type: "agent_think",
+          text: text.slice(0, 100) + (text.length > 100 ? "…" : ""),
+        };
       }
       // 嵌套 agent tool 事件
       if (obj.type === "tool_call" || obj.type === "tool_result") {
-        const label = obj.tool || "";
+        const label = nestedToolLabels[obj.tool] || obj.tool || "执行步骤";
         const summary = obj.result
-          ? `${label} → ${String(obj.result).slice(0, 60)}`
+          ? `${label} → ${sanitizeUserText(String(obj.result)).slice(0, 60)}`
           : label;
         return { type: "agent_tool", text: summary };
       }
+      return null;
     }
   } catch {
     /* 不是 JSON，当普通文本处理 */
   }
+  const raw = typeof content === "string" ? content.trim() : "";
+  if (!raw) return null;
+  // 过滤完整源码块、JSON 评审结构、HTML 片段与裸 UUID，避免污染执行过程日志
+  if (
+    raw.startsWith("{") ||
+    raw.startsWith("}") ||
+    raw.startsWith("[") ||
+    raw.startsWith("]") ||
+    raw.startsWith('"') ||
+    raw.includes("```") ||
+    /<div\b|<script\b|<style\b|<canvas\b/i.test(raw) ||
+    /\b(ctx\.|EduViz\.|const\s+\w+\s*=|function\s+\w+\s*\()/i.test(raw) ||
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)
+  ) {
+    return null;
+  }
+  const clean = sanitizeUserText(raw);
+  if (!clean) return null;
   return {
     type: "text",
-    text: typeof content === "string" ? content : JSON.stringify(content),
+    text: clean.slice(0, 120) + (clean.length > 120 ? "…" : ""),
   };
 }
 
@@ -2343,6 +3047,30 @@ onUnmounted(() => {
   bottom: -120px;
   right: 5%;
   animation-delay: -10s;
+}
+.te-history-btn {
+  position: absolute;
+  top: 22px;
+  right: 26px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.te-history-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-active);
+  background: var(--bg-hover);
 }
 @keyframes te-drift {
   0%,
@@ -2731,11 +3459,13 @@ onUnmounted(() => {
 /* 选项开关组 */
 .te-options {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 2px;
 }
 .te-option-toggle {
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2754,6 +3484,7 @@ onUnmounted(() => {
 .te-option-toggle input {
   width: 15px;
   height: 15px;
+  flex-shrink: 0;
   accent-color: #8b5cf6;
 }
 .te-option-label {
@@ -2766,6 +3497,192 @@ onUnmounted(() => {
   font-size: 11px;
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+/* 视频学习专属配置区（两行紧凑排版，不裁切不溢出） */
+.te-video-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.te-video-compact-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.te-video-duration-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-hover);
+}
+.te-dur-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+.te-dur-pill:hover {
+  color: var(--text-primary);
+}
+.te-dur-pill.active {
+  background: var(--bg-card);
+  color: var(--brand-light);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+}
+.te-dur-rec {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: var(--radius-full);
+  background: var(--brand-dim);
+  color: var(--brand-light);
+}
+.te-video-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.te-video-adv-toggle {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 5px 8px;
+  border-radius: 7px;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+.te-video-mine-link {
+  color: var(--brand-light);
+}
+.te-video-mine-link:hover {
+  background: var(--brand-dim);
+}
+.te-video-adv-toggle:hover {
+  color: var(--brand-light);
+  background: var(--brand-dim);
+}
+.te-video-mode-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.te-video-mode-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.te-video-mode-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.14);
+  color: #7c3aed;
+}
+.te-video-prefs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-hover);
+}
+.te-video-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+}
+.te-video-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: #8b5cf6;
+}
+.te-video-style-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+.te-style-pill {
+  all: unset;
+  cursor: pointer;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.te-style-pill:hover {
+  color: var(--text-primary);
+}
+.te-style-pill.active {
+  background: rgba(139, 92, 246, 0.14);
+  color: #7c3aed;
+  font-weight: 600;
+}
+@media (max-width: 540px) {
+  .te-tab {
+    padding: 10px 6px;
+    font-size: 12px;
+    gap: 4px;
+    min-width: 0;
+  }
+  .te-tab svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+  }
+  .te-tab-hot {
+    font-size: 8px;
+    padding: 1px 4px;
+  }
+  .te-panel {
+    padding: 14px 12px;
+  }
+  .te-panel-feats {
+    gap: 6px;
+  }
+  .te-panel-feat {
+    padding: 10px 5px;
+  }
+  .te-video-modes {
+    grid-template-columns: 1fr;
+  }
+  .te-video-style-seg {
+    max-width: 100%;
+  }
 }
 
 /* 启动按钮 */
@@ -2803,7 +3720,7 @@ onUnmounted(() => {
   box-shadow: 0 8px 28px rgba(168, 85, 247, 0.5);
 }
 .te-start-btn:disabled {
-  opacity: 0.35;
+  opacity: 0.52;
   cursor: not-allowed;
   transform: none !important;
   box-shadow: none !important;
@@ -2832,7 +3749,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 8px;
   justify-content: center;
-  max-width: 600px;
+  max-width: 780px;
 }
 .te-sug-label {
   font-size: 11px;
@@ -2916,6 +3833,10 @@ onUnmounted(() => {
   gap: 10px;
   flex: 1;
   min-width: 0;
+}
+.st-left .badge {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .st-right {
   display: flex;
@@ -3110,7 +4031,7 @@ onUnmounted(() => {
   font-size: 13px;
   color: var(--text-dim);
   line-height: 1.8;
-  max-width: 320px;
+  max-width: 360px;
 }
 
 /* 卡片主展示区 */
@@ -3242,6 +4163,46 @@ onUnmounted(() => {
     rgba(245, 158, 11, 0.2),
     rgba(16, 185, 129, 0.12)
   );
+}
+.cg-thumb-fallback.type-micro_video {
+  background: linear-gradient(
+    135deg,
+    rgba(79, 70, 229, 0.22),
+    rgba(14, 165, 233, 0.16)
+  );
+}
+.micro-video-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-active, rgba(99, 102, 241, 0.45));
+  background: var(--brand-dim, rgba(99, 102, 241, 0.14));
+  color: var(--brand-light, var(--brand, #4f46e5));
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.micro-video-btn:hover:not(:disabled) {
+  background: var(--brand, #4f46e5);
+  color: #ffffff;
+  border-color: var(--brand, #4f46e5);
+}
+.micro-video-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.micro-video-btn--lg {
+  margin-top: 12px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.micro-video-err {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--red, #dc2626);
+  max-width: 320px;
+  text-align: center;
 }
 .cg-thumb-title {
   font-size: 9px;
@@ -3460,6 +4421,7 @@ onUnmounted(() => {
   gap: 5px;
   font-size: 11px;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 .at-dot {
   width: 6px;
@@ -3571,7 +4533,7 @@ onUnmounted(() => {
   margin-bottom: 18px;
 }
 .msg-row.user {
-  flex-direction: row-reverse;
+  justify-content: flex-end;
 }
 .msg-col {
   display: flex;
@@ -3884,10 +4846,14 @@ onUnmounted(() => {
   cursor: pointer;
   transition: var(--transition);
 }
-.qb-chip:hover {
+.qb-chip:hover:not(:disabled) {
   background: var(--brand-dim);
   color: var(--brand-light);
   border-color: var(--border-active);
+}
+.qb-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .input-zone {

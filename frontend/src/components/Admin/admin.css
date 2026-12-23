@@ -366,6 +366,11 @@
   background: var(--yellow-dim);
 }
 
+.a-tag.bad {
+  color: var(--red);
+  background: var(--red-dim);
+}
+
 .a-pager {
   padding: 16px 20px;
   display: flex;

@@ -16,6 +16,7 @@ cosyvoice）各自封装后端，治理逻辑（额度拦截、记账）由
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -152,8 +153,11 @@ class BaseTTS(ABC):
                 results[idx] = synthesize_one(idx, item)
         else:
             with ThreadPoolExecutor(max_workers=parallelism) as executor:
+                # 每条任务带上提交时的上下文，用量归属（用户/会话）不丢失
                 futures = {
-                    executor.submit(synthesize_one, idx, item): idx
+                    executor.submit(
+                        contextvars.copy_context().run, synthesize_one, idx, item
+                    ): idx
                     for idx, item in enumerate(items or [])
                 }
                 for future in as_completed(futures):

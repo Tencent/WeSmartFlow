@@ -26,7 +26,7 @@ if (story && params.get("restart") === "1") {
 }
 
 let platformHref = "";
-try { platformHref = sessionStorage.getItem(platformKey) ? "/#/explore" : ""; } catch { /* Use the standalone course hub. */ }
+try { platformHref = sessionStorage.getItem(platformKey) ? "/#/discover?tab=worlds" : ""; } catch { /* Use the standalone course hub. */ }
 
 if (!story) renderCourseHub(root, listStories(), { platformHref });
 else createStoryGame({ root, story }).render();

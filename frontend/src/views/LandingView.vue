@@ -1,5 +1,16 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { BASE_URL } from "@/api/base.js";
+import { useAuth } from "@/composables/useAuth.js";
+
+const { isAuthenticated } = useAuth();
+const startRoute = computed(() => (isAuthenticated.value ? "/chat" : "/login"));
+const discoverRoute = computed(() =>
+  isAuthenticated.value ? "/discover" : "/login",
+);
+
+const dailyMath = ref(null);
+const dailyMathVideo = ref(null);
 
 const heroVideo = ref(null);
 const filmDialog = ref(null);
@@ -16,10 +27,23 @@ const modes = [
     english: "PERSONAL TUTOR",
     title: "从一个问题开始，直到真正理解。",
     description:
-      "把不懂的地方交给 AI。用讲解、知识卡片、交互演示和即时练习，让抽象的概念变得清晰。",
+      "把不懂的地方交给 AI 导师。按需生成知识卡片、EduViz 交互实验、15 秒对话微动画与即时测验，把抽象概念讲透。",
     image: "/landing/tutor.webp",
-    alt: "WeSmartFlow 自由辅导：积分知识卡片与 AI 对话示例",
-    tags: ["随时追问", "交互式演示", "即时练习"],
+    alt: "WeSmartFlow 自由辅导：黎曼猜想知识卡片、交互可视化与 AI 对话示例",
+    tags: ["知识卡片", "EduViz 交互实验", "15 秒微动画", "即时测验"],
+    route: "/chat",
+  },
+  {
+    id: "video",
+    label: "视频学习",
+    english: "2D/3D VIDEO LEARNING",
+    title: "抽象的数理与机制，化作可改的 2D/3D 动画。",
+    description:
+      "Python 沙箱先用断言验算坐标与公式，再并发渲染中英双语教学片。哪一镜不满意只改那一镜，随时暂停带画面追问 AI 助教。",
+    image: "/landing/video.webp",
+    alt: "WeSmartFlow 个性化 2D/3D 视频学习：黎曼猜想动态讲解与暂停追问示例",
+    tags: ["Python 沙箱验算", "真 3D 升维", "逐镜局部修改", "暂停追问助教"],
+    route: "/video-learning",
   },
   {
     id: "course",
@@ -27,24 +51,29 @@ const modes = [
     english: "IMMERSIVE LEARNING",
     title: "一个好奇的主题，一段完整的旅程。",
     description:
-      "从章节大纲到课件、插图、语音和练习，AI 为你组织学习内容。按自己的节奏深入，也可以随时停下来追问。",
+      "多 Agent 协作完成检索、章节大纲、讲义与 Beamer PDF、程序配图与三阶交互习题。按自己的节奏深入，随时停下来追问。",
     image: "/landing/course.webp",
-    alt: "WeSmartFlow 沉浸课程：量子力学 PDF 课件与问答示例",
-    tags: ["定制大纲", "课件与语音", "章节练习"],
+    alt: "WeSmartFlow 沉浸课程：黎曼猜想欧拉乘积推导讲义与 AI 助教问答示例",
+    tags: ["定制章节大纲", "LaTeX 讲义与 PDF", "三阶交互习题", "随时暂停追问"],
+    route: "/immersive",
   },
   {
     id: "knowledge",
     label: "知识大脑",
     english: "YOUR KNOWLEDGE BRAIN",
-    title: "学过的每一步，都在大脑里发光。",
+    title: "学过的每一步，都在 3D 星图里发光。",
     description:
-      "让零散概念沉淀成会生长的个人知识大脑。它记录理解证据、掌握状态与下一步探索方向，陪你持续点亮知识粒子。",
+      "把零散概念沉淀为会生长的个人 3D 知识星图，区分「未测验」与「实测薄弱」，联动 SM-2 智能刷题与错题本形成长期记忆闭环。",
     image: "/landing/knowledge.webp",
-    alt: "WeSmartFlow 个人知识大脑与概念掌握详情示例",
-    tags: ["知识粒子", "理解证据", "持续点亮"],
+    alt: "WeSmartFlow 3D 个人知识大脑与概念星图示例",
+    tags: ["3D 知识星图", "SM-2 智能复习", "错题自动毕业", "掌握度追踪"],
+    route: "/graph",
   },
 ];
 const currentMode = computed(() => modes[activeMode.value]);
+const currentModeRoute = computed(() =>
+  isAuthenticated.value ? currentMode.value.route : "/login",
+);
 const worlds = [
   {
     id: "science",
@@ -71,32 +100,38 @@ const worlds = [
     number: "03",
     label: "LANGUAGE & PLAY",
     title: "在参与中，自然学会。",
-    description: "在小镇开口说英语，在游戏中理解数学，让每次尝试推动故事向前。",
+    description:
+      "在小镇开口说英语，在数学花园动手搭积木，让每次尝试推动故事向前。",
     image: "/landing/world-explore.webp",
     alt: "宣传片中融合自然、宇宙与建筑的探索世界",
-    topics: "魔法英语小镇 · 走进数学花园",
+    topics: "魔法英语小镇 · 走进数学花园 · 追剧搭子",
   },
 ];
 const questions = [
   {
     title: "我可以在 WeSmartFlow 学些什么？",
     answer:
-      "你可以从一个具体问题开始自由辅导，也可以围绕一个主题生成沉浸课程。探索模式提供英语、数学、科学和历史等互动学习体验。",
+      "你可以从一个具体问题开启自由辅导，按需生成 2D/3D 个性化讲解视频，或围绕复杂主题构建沉浸课程；也可以在「发现」广场浏览精品专题（LLM 技术演进、AI 里的数学、每日一题、量化绿皮书）、每日热点与 6 个互动学习世界。",
+  },
+  {
+    title: "AI 生成的 2D/3D 讲解视频准确吗？支持修改吗？",
+    answer:
+      "区别于容易出现公式乱码的黑盒生成式视频，WeSmartFlow 先在 Python 沙箱中通过 assert 验算关键数值与几何轨迹，再编译为确定性 2D/3D Canvas 源码逐帧渲染；每一镜都可单独返修，观看时可随时暂停带当前镜头追问 AI 助教。",
   },
   {
     title: "需要先准备课程或资料吗？",
     answer:
-      "不需要。带着一个想弄懂的问题，就可以开始。你也可以上传自己的学习资料，让 AI 围绕资料帮助你理解和练习。",
+      "不需要。带着一个想弄懂的问题就可以开始；你也可以上传 PDF 或讲义到「资料库」，让 AI 结合你的知识大脑和 SM-2 智能刷题闭环帮助你长期掌握。",
   },
   {
-    title: "如何开始使用？",
+    title: "如何开始使用？有免费额度吗？",
     answer:
-      "点击“开始学习”进入登录页，使用页面提供的登录方式登录，然后选择自由辅导、沉浸课程或探索模式。",
+      "点击「开始学习」，使用 GitHub 或邮箱注册即赠 500 万免费积分；为 GitHub 仓库点亮 Star 并在设置页完成验证，可额外领取 500 万积分，次月起按月自动补充。",
   },
   {
-    title: "我可以参与开发或创作课程吗？",
+    title: "我可以参与开发或创作互动世界吗？",
     answer:
-      "可以。WeSmartFlow 是开源项目，欢迎通过 GitHub 提交问题、贡献代码，或者制作自己的探索课程。仓库的探索主题开发指南提供了接入说明。",
+      "可以。WeSmartFlow 基于 MIT 协议开源，欢迎在 GitHub 提交 Issue 与 PR，或参考仓库的 examples/README.md 接入自己的独立互动学习世界。",
   },
 ];
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -172,8 +207,13 @@ function toggleHero() {
   syncHeroPlayback();
 }
 
+function handleDailyPlay() {
+  heroVideo.value?.pause();
+}
+
 async function openFilm() {
   if (isFilmOpen) return;
+  dailyMathVideo.value?.pause();
   returnToMenuButton = mobileMenuOpen.value;
   closeMobileMenu();
   isFilmOpen = true;
@@ -220,6 +260,12 @@ onMounted(() => {
   });
   if (heroVideo.value) heroObserver.observe(heroVideo.value);
   syncHeroPlayback();
+  fetch(`${BASE_URL}/api/daily-courses/math-problem/today`)
+    .then((response) => (response.ok ? response.json() : null))
+    .then((result) => {
+      if (!isUnmounted) dailyMath.value = result?.course ?? null;
+    })
+    .catch(() => {});
 });
 
 onBeforeUnmount(() => {
@@ -246,8 +292,14 @@ onBeforeUnmount(() => {
         WeSmartFlow
       </router-link>
       <nav class="landing-nav" aria-label="首页导航">
+        <a
+          v-if="dailyMath"
+          href="#daily-math"
+          @click.prevent="jumpTo('daily-math')"
+          >每日一题</a
+        >
         <a href="#learning" @click.prevent="jumpTo('learning')">学习方式</a>
-        <a href="#worlds" @click.prevent="jumpTo('worlds')">探索世界</a>
+        <a href="#worlds" @click.prevent="jumpTo('worlds')">发现世界</a>
         <button type="button" @click="openFilm">品牌短片</button>
         <a
           href="https://github.com/Tencent/WeSmartFlow"
@@ -257,8 +309,9 @@ onBeforeUnmount(() => {
         >
       </nav>
       <div class="header-actions">
-        <router-link to="/login" class="header-login"
-          >开始学习 <span aria-hidden="true">↗</span></router-link
+        <router-link :to="startRoute" class="header-login"
+          >{{ isAuthenticated ? "进入学习空间" : "开始学习" }}
+          <span aria-hidden="true">↗</span></router-link
         >
         <button
           ref="mobileMenuButton"
@@ -278,11 +331,17 @@ onBeforeUnmount(() => {
         class="mobile-navigation"
         aria-label="移动端首页导航"
       >
+        <a
+          v-if="dailyMath"
+          href="#daily-math"
+          @click.prevent="jumpTo('daily-math')"
+          >每日一题 <span aria-hidden="true">↗</span></a
+        >
         <a href="#learning" @click.prevent="jumpTo('learning')"
           >学习方式 <span aria-hidden="true">↗</span></a
         >
         <a href="#worlds" @click.prevent="jumpTo('worlds')"
-          >探索世界 <span aria-hidden="true">↗</span></a
+          >发现世界 <span aria-hidden="true">↗</span></a
         >
         <button type="button" @click="openFilm">
           品牌短片 <span aria-hidden="true">▶</span>
@@ -320,13 +379,14 @@ onBeforeUnmount(() => {
           <p class="eyebrow">YOUR CURIOSITY. IN MOTION.</p>
           <h1 id="hero-title">让好奇，<span>走得更远。</span></h1>
           <p class="hero-description">
-            与 AI 一起理解、尝试、探索。<br
+            与 AI 一起理解、演示、练习与探索。<br
               class="mobile-break"
-            />让每一次好奇，汇入你的知识世界。
+            />把抽象知识化为看得见的 2D/3D 动态世界，汇入你的知识大脑。
           </p>
           <div class="hero-actions">
-            <router-link to="/login" class="landing-button primary-button"
-              >开始你的探索 <span aria-hidden="true">↗</span></router-link
+            <router-link :to="startRoute" class="landing-button primary-button"
+              >{{ isAuthenticated ? "进入学习空间" : "开始你的探索" }}
+              <span aria-hidden="true">↗</span></router-link
             >
             <button
               type="button"
@@ -337,6 +397,9 @@ onBeforeUnmount(() => {
               <span class="film-duration">00:49</span>
             </button>
           </div>
+          <p class="hero-note">
+            开源免费 · 注册即赠 500 万积分，点亮 GitHub Star 再领 500 万
+          </p>
         </div>
         <button
           class="hero-playback"
@@ -346,14 +409,86 @@ onBeforeUnmount(() => {
         >
           <span aria-hidden="true">{{ isPlaying ? "Ⅱ" : "▶" }}</span>
         </button>
-        <button class="hero-index" type="button" @click="jumpTo('learning')">
-          向下探索 <span aria-hidden="true">↓</span>
+        <button
+          class="hero-index"
+          type="button"
+          @click="jumpTo(dailyMath ? 'daily-math' : 'learning')"
+        >
+          {{ dailyMath ? "今日一题" : "向下探索" }}
+          <span aria-hidden="true">↓</span>
         </button>
+      </section>
+
+      <section
+        v-if="dailyMath"
+        id="daily-math"
+        tabindex="-1"
+        class="daily-math-band"
+        aria-labelledby="daily-math-title"
+      >
+        <div class="landing-section daily-math">
+          <div class="daily-math-copy">
+            <p class="eyebrow">00 / DAILY PROBLEM · CODE2VIDEO</p>
+            <div class="daily-math-meta">
+              <span class="daily-math-badge">每日一题</span>
+              <span class="daily-math-sub"
+                >Python 沙箱预验算 · 确定性动态讲解</span
+              >
+            </div>
+            <h2 id="daily-math-title">{{ dailyMath.title }}</h2>
+            <p class="daily-math-summary">{{ dailyMath.summary }}</p>
+            <div class="daily-math-actions">
+              <router-link :to="`/daily/${dailyMath.id}`" class="daily-math-cta"
+                >查看题目、卡片与完整证明
+                <span aria-hidden="true">↗</span></router-link
+              >
+              <router-link :to="discoverRoute" class="daily-math-more"
+                >进入发现广场 <span aria-hidden="true">→</span></router-link
+              >
+            </div>
+          </div>
+          <div class="product-frame daily-math-stage">
+            <div class="product-frame-top" aria-hidden="true">
+              <span class="frame-dots"><i></i><i></i><i></i></span>
+              <span
+                >WeSmartFlow <span class="frame-divider">/</span> 每日一题 ·
+                Code2Video</span
+              >
+              <span class="frame-count">免费试看</span>
+            </div>
+            <div class="daily-math-media">
+              <video
+                v-if="dailyMath.video_url"
+                ref="dailyMathVideo"
+                :src="BASE_URL + dailyMath.video_url"
+                :poster="
+                  dailyMath.cover_url
+                    ? BASE_URL + dailyMath.cover_url
+                    : undefined
+                "
+                :aria-label="dailyMath.title"
+                controls
+                playsinline
+                preload="metadata"
+                @play="handleDailyPlay"
+              />
+              <img
+                v-else-if="dailyMath.cover_url"
+                :src="BASE_URL + dailyMath.cover_url"
+                :alt="dailyMath.title"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        </div>
       </section>
 
       <div class="learning-strip" aria-label="学习理念">
         <p>每一种好奇，都有自己的打开方式。</p>
-        <div><span>LEARN.</span><span>CONNECT.</span><span>EXPLORE.</span></div>
+        <div>
+          <span>LEARN.</span><span>VISUALIZE.</span><span>CONNECT.</span
+          ><span>EXPLORE.</span>
+        </div>
       </div>
 
       <section
@@ -369,7 +504,8 @@ onBeforeUnmount(() => {
               一种好奇。<br /><span>不止一种学法。</span>
             </h2>
             <p>
-              问一个问题，深入一门课程，点亮一片知识大脑。<br />找到适合你的方式，让理解真正发生。
+              问一个问题，看一段可改的 2D/3D
+              动画，深入一门课程，点亮一片知识大脑。<br />找到适合你的方式，让理解真正发生。
             </p>
           </div>
         </div>
@@ -411,7 +547,7 @@ onBeforeUnmount(() => {
                 >WeSmartFlow <span class="frame-divider">/</span>
                 {{ currentMode.label }}</span
               ><span class="frame-count"
-                >0{{ activeMode + 1 }} <span>/ 03</span></span
+                >0{{ activeMode + 1 }} <span>/ 0{{ modes.length }}</span></span
               >
             </div>
             <div class="product-screen">
@@ -423,8 +559,8 @@ onBeforeUnmount(() => {
                 :aria-hidden="activeMode !== index"
                 :class="{ 'is-active': activeMode === index }"
                 loading="lazy"
-                width="1440"
-                height="827"
+                width="1600"
+                height="796"
               />
             </div>
           </div>
@@ -432,7 +568,7 @@ onBeforeUnmount(() => {
             <div class="mode-tags">
               <span v-for="tag in currentMode.tags" :key="tag">{{ tag }}</span>
             </div>
-            <router-link to="/login"
+            <router-link :to="currentModeRoute"
               >亲自试一试 <span aria-hidden="true">↗</span></router-link
             >
           </div>
@@ -450,7 +586,7 @@ onBeforeUnmount(() => {
           <div class="heading-row">
             <h2 id="worlds-title">走进知识<br /><span>发生的现场。</span></h2>
             <p>
-              故事、角色、实验与游戏。<br />学习，也可以是一场身临其境的探索。
+              精品专题、每日热点与 6 个互动学习世界。<br />学习，也可以是一场身临其境的探索。
             </p>
           </div>
         </div>
@@ -458,9 +594,9 @@ onBeforeUnmount(() => {
           <router-link
             v-for="world in worlds"
             :key="world.id"
-            to="/login"
+            :to="discoverRoute"
             class="world-card"
-            :aria-label="`${world.title} 登录后进入探索模式`"
+            :aria-label="`${world.title} 进入发现广场`"
           >
             <div class="world-media">
               <img
@@ -481,9 +617,9 @@ onBeforeUnmount(() => {
           </router-link>
         </div>
         <div class="worlds-bottom">
-          <span>画面选自 WeSmartFlow 品牌短片</span
-          ><router-link to="/login"
-            >发现更多学习世界 <span aria-hidden="true">↗</span></router-link
+          <span>画面选自 WeSmartFlow 品牌短片 · 发现广场持续日更</span
+          ><router-link :to="discoverRoute"
+            >进入发现广场 <span aria-hidden="true">↗</span></router-link
           >
         </div>
       </section>
@@ -499,7 +635,8 @@ onBeforeUnmount(() => {
         </h2>
         <div class="manifesto-bottom">
           <p>
-            WeSmartFlow 把对话、课程、练习与知识大脑连接起来，<br
+            WeSmartFlow 把对话、2D/3D 视频讲解、课程、SM-2
+            刷题与知识大脑连接起来，<br
               class="desktop-break"
             />陪你把片刻的好奇，变成持续生长的理解。
           </p>
@@ -535,8 +672,9 @@ onBeforeUnmount(() => {
       <section class="closing-section" aria-labelledby="closing-title">
         <p class="eyebrow">THE NEXT QUESTION IS YOURS.</p>
         <h2 id="closing-title">世界很大。<br />从你的下一个问题开始。</h2>
-        <router-link to="/login" class="landing-button primary-button"
-          >开始学习 <span aria-hidden="true">↗</span></router-link
+        <router-link :to="startRoute" class="landing-button primary-button"
+          >{{ isAuthenticated ? "进入学习空间" : "开始学习" }}
+          <span aria-hidden="true">↗</span></router-link
         >
       </section>
     </main>
@@ -549,13 +687,18 @@ onBeforeUnmount(() => {
       <div class="footer-bottom">
         <span>© {{ new Date().getFullYear() }} WeSmartFlow</span>
         <nav aria-label="页脚导航">
-          <button type="button" @click="jumpTo('learning')">学习方式</button
+          <button v-if="dailyMath" type="button" @click="jumpTo('daily-math')">
+            每日一题</button
+          ><button type="button" @click="jumpTo('learning')">学习方式</button
+          ><button type="button" @click="jumpTo('worlds')">发现世界</button
           ><a
             href="https://github.com/Tencent/WeSmartFlow"
             target="_blank"
             rel="noopener noreferrer"
             >GitHub ↗</a
-          ><router-link to="/login">登录 ↗</router-link>
+          ><router-link :to="startRoute">{{
+            isAuthenticated ? "进入应用 ↗" : "登录 ↗"
+          }}</router-link>
         </nav>
         <span>Built for curious minds.</span>
       </div>
@@ -665,7 +808,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 28px;
   border-bottom: 1px solid rgb(255 255 255 / 10%);
-  background: linear-gradient(180deg, rgb(0 0 0 / 18%), transparent);
+  background: linear-gradient(180deg, rgb(8 8 9 / 42%), rgb(8 8 9 / 4%));
+  backdrop-filter: blur(8px);
 }
 .wordmark {
   display: inline-flex;
@@ -862,6 +1006,12 @@ onBeforeUnmount(() => {
 .hero-actions .film-button {
   min-width: 180px;
 }
+.hero-note {
+  margin-top: 18px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #8f8b9c;
+}
 .landing-button {
   display: inline-flex;
   align-items: center;
@@ -991,13 +1141,155 @@ onBeforeUnmount(() => {
 }
 .learning-strip > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: clamp(32px, 7vw, 104px);
-  font-size: clamp(17px, 2.3vw, 30px);
+  gap: clamp(20px, 5vw, 84px);
+  font-size: clamp(16px, 2.1vw, 28px);
   font-weight: 500;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.045em;
   color: #b4b2b9;
 }
+.daily-math-band {
+  position: relative;
+  border-top: 1px solid rgb(255 255 255 / 7%);
+  border-bottom: 1px solid rgb(255 255 255 / 7%);
+  background:
+    radial-gradient(
+      ellipse at 74% 38%,
+      rgb(131 113 179 / 12%),
+      transparent 60%
+    ),
+    #0d0d11;
+  scroll-margin-top: 20px;
+}
+.daily-math {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+  padding: clamp(64px, 7vw, 100px) 0;
+}
+.daily-math-copy {
+  min-width: 0;
+}
+.daily-math-copy > .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.daily-math-copy > .eyebrow::before {
+  content: "";
+  width: 22px;
+  height: 1px;
+  background: #7f778e;
+}
+.daily-math-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+}
+.daily-math-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgb(224 221 255 / 28%);
+  background: rgb(224 221 255 / 9%);
+  color: var(--landing-accent);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.daily-math-sub {
+  font-size: 12px;
+  color: #8f8a9c;
+  letter-spacing: 0.02em;
+}
+.daily-math-copy h2 {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 44px);
+  line-height: 1.3;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.daily-math-summary {
+  margin: 18px 0 30px;
+  max-width: 48ch;
+  color: var(--landing-muted);
+  font-size: 14px;
+  line-height: 1.95;
+  text-wrap: pretty;
+}
+.daily-math-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+}
+.daily-math-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 46px;
+  padding: 11px 20px;
+  border-radius: 6px;
+  border: 1px solid rgb(224 221 255 / 32%);
+  background: rgb(224 221 255 / 10%);
+  color: var(--landing-accent);
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    transform 0.3s var(--ease-out);
+}
+.daily-math-cta > span {
+  display: inline-block;
+  transition: transform 0.3s var(--ease-out);
+}
+.daily-math-cta:is(:hover, :focus-visible) {
+  background: var(--landing-accent);
+  border-color: var(--landing-accent);
+  color: #16151c;
+  transform: translateY(-1px);
+}
+.daily-math-cta:is(:hover, :focus-visible) > span {
+  transform: translate(2px, -2px);
+}
+.daily-math-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 12px;
+  color: #9e99ab;
+  transition: color 0.2s;
+}
+.daily-math-more:is(:hover, :focus-visible) {
+  color: var(--landing-accent);
+}
+.daily-math-stage {
+  min-width: 0;
+}
+.daily-math-media {
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  background: #0a0c12;
+}
+.daily-math-media video,
+.daily-math-media img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #0a0c12;
+}
+
 .landing-section {
   width: calc(100% - var(--page-gutter) * 2);
   max-width: var(--content-width);
@@ -1051,7 +1343,7 @@ onBeforeUnmount(() => {
 }
 .mode-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   margin-top: 48px;
   padding: 5px;
@@ -1181,10 +1473,10 @@ onBeforeUnmount(() => {
 .product-screen {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 1440 / 827;
+  aspect-ratio: 1600 / 796;
   border: 1px solid rgb(255 255 255 / 9%);
-  border-radius: 5px;
-  background: #f5f5f8;
+  border-radius: 6px;
+  background: #0e0f14;
 }
 .product-screen img.is-active {
   opacity: 1;
@@ -1597,6 +1889,10 @@ onBeforeUnmount(() => {
   .heading-row {
     gap: 32px;
   }
+  .daily-math {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
   .heading-row h2 {
     font-size: 42px;
   }
@@ -1783,6 +2079,18 @@ onBeforeUnmount(() => {
   .landing-section {
     padding: 70px 0;
   }
+  .daily-math {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding: 56px 0;
+  }
+  .daily-math-copy h2 {
+    font-size: 26px;
+  }
+  .daily-math-summary {
+    margin: 14px 0 22px;
+    font-size: 13px;
+  }
   .heading-row {
     grid-template-columns: 1fr;
     align-items: start;
@@ -1796,6 +2104,7 @@ onBeforeUnmount(() => {
     font-size: 13px;
   }
   .mode-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-top: 32px;
   }
   .mode-tabs button {

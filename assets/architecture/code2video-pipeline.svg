@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1000" viewBox="0 0 1200 1000" role="img" aria-labelledby="title desc" xml:lang="zh">
+  <title id="title">每日课程讲解视频流水线</title>
+  <desc id="desc">每日课程选题与知识卡片进入 Video Agent 队列；每一镜是一段可修改的 JavaScript / Canvas 源码，经 Chromium 逐帧渲染、确定性断言检查和双模型逐拍审片，审片不通过只退回被点名的那一镜；全镜过审后导出成片并由管理员审核发布。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#8A9780" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.7" fill="#9D9C88" opacity="0.5"/></pattern>
+  </defs>
+  <rect width="1200" height="1000" rx="24" fill="#FFFBF1"/>
+  <rect x="20" y="20" width="1160" height="960" fill="url(#dots)"/>
+  <g font-family="'Chalkboard SE', 'Kaiti SC', KaiTi, cursive">
+<text x="48" y="54" font-size="22" font-weight="700" fill="#3D413C" >WeSmartFlow</text>
+<text x="1152" y="54" font-size="14" font-weight="600" fill="#757669" text-anchor="end" letter-spacing="2">CODE2VIDEO  ·  PIPELINE</text>
+<text x="48" y="108" font-size="34" font-weight="700" fill="#3D413C" >每一镜都是可修改的代码</text>
+<text x="48" y="140" font-size="18" font-weight="400" fill="#757669" >每日课程视频流水线  ·  选题与事实卡 · 镜头源码 · 确定性渲染 · 审片与发布</text>
+<text x="48" y="186" font-size="16" font-weight="600" fill="#427C67" >01  输入与编剧</text>
+<path d="M60 209 Q224.0 206 388 209 Q401 209 399 222 L401 315 Q400 329 388 327 Q224.0 330 60 328 Q47 328 49 315 L47 221 Q48 208 60 209 Z" fill="#FFFEF8" stroke="#9D9C88" stroke-width="1.5"/>
+<text x="70" y="245" font-size="23" font-weight="600" fill="#3D413C" >每日课程选题</text>
+<text x="70" y="276" font-size="18" font-weight="400" fill="#757669" >热榜选题 · 生成知识卡片</text>
+<text x="70" y="306" font-size="15" font-weight="400" fill="#427C67" >backend/services/daily_courses/</text>
+<path d="M436 209 Q600.0 206 764 209 Q777 209 775 222 L777 315 Q776 329 764 327 Q600.0 330 436 328 Q423 328 425 315 L423 221 Q424 208 436 209 Z" fill="#FFFEF8" stroke="#9D9C88" stroke-width="1.5"/>
+<text x="446" y="245" font-size="23" font-weight="600" fill="#3D413C" >研究与事实卡</text>
+<text x="446" y="276" font-size="18" font-weight="400" fill="#757669" >检索资料 · 科学 / 故事双审</text>
+<text x="446" y="306" font-size="15" font-weight="400" fill="#427C67" >editorial / fact cards</text>
+<path d="M812 209 Q976.0 206 1140 209 Q1153 209 1151 222 L1153 315 Q1152 329 1140 327 Q976.0 330 812 328 Q799 328 801 315 L799 221 Q800 208 812 209 Z" fill="#FFFEF8" stroke="#9D9C88" stroke-width="1.5"/>
+<text x="822" y="245" font-size="23" font-weight="600" fill="#3D413C" >分镜节拍</text>
+<text x="822" y="276" font-size="18" font-weight="400" fill="#757669" >每镜拆成按时间排开的节拍</text>
+<text x="822" y="306" font-size="15" font-weight="400" fill="#427C67" >storyboard / timed beats</text>
+<path d="M224 328 V348 H600 V370" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M600 328 V370" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M976 328 V348 H600 V370" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M60 373 Q600.0 370 1140 373 Q1153 373 1151 386 L1153 415 Q1152 429 1140 427 Q600.0 430 60 428 Q47 428 49 415 L47 385 Q48 372 60 373 Z" fill="#EEF2DC" stroke="#9D9C88" stroke-width="1.5"/>
+<text x="72" y="407" font-size="22" font-weight="600" fill="#3D413C" >Video Agent 队列</text>
+<text x="1128" y="407" font-size="18" font-weight="400" fill="#757669" text-anchor="end">逐个主题 · 失败跳过 · 断点续跑</text>
+<path d="M416 428 V458" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M60 461 Q600.0 458 1140 461 Q1153 461 1151 474 L1153 767 Q1152 781 1140 779 Q600.0 782 60 780 Q47 780 49 767 L47 473 Q48 460 60 461 Z" fill="#E9EFDD" stroke="#E9EFDD" stroke-width="1.5"/>
+<text x="72" y="498" font-size="26" font-weight="700" fill="#35483C" >02  逐镜制作</text>
+<text x="1128" y="498" font-size="16" font-weight="400" fill="#667C62" text-anchor="end">backend/services/explainer_video/lab/director/</text>
+<path d="M84 521 Q194.0 518 304 521 Q317 521 315 534 L317 657 Q316 671 304 669 Q194.0 672 84 670 Q71 670 73 657 L71 533 Q72 520 84 521 Z" fill="#FAFBEF" stroke="#FAFBEF" stroke-width="1.5"/>
+<text x="86" y="552" font-size="20" font-weight="600" fill="#35483C" >1  镜头源码</text>
+<text x="86" y="582" font-size="15" font-weight="400" fill="#667C62" >Agent 写 Canvas 源码</text>
+<text x="86" y="606" font-size="15" font-weight="400" fill="#667C62" >公式、箭头、数值都在代码里</text>
+<text x="86" y="640" font-size="14" font-weight="400" fill="#427C67" >visual_film / 可人工修改</text>
+<path d="M318 596 H338" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M352 521 Q462.0 518 572 521 Q585 521 583 534 L585 657 Q584 671 572 669 Q462.0 672 352 670 Q339 670 341 657 L339 533 Q340 520 352 521 Z" fill="#FAFBEF" stroke="#FAFBEF" stroke-width="1.5"/>
+<text x="354" y="552" font-size="20" font-weight="600" fill="#35483C" >2  逐帧渲染</text>
+<text x="354" y="582" font-size="15" font-weight="400" fill="#667C62" >Chromium · Playwright</text>
+<text x="354" y="606" font-size="15" font-weight="400" fill="#667C62" >文字与公式渲染成帧</text>
+<text x="354" y="640" font-size="14" font-weight="400" fill="#427C67" >chromium / 关键帧</text>
+<path d="M586 596 H606" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M620 521 Q730.0 518 840 521 Q853 521 851 534 L853 657 Q852 671 840 669 Q730.0 672 620 670 Q607 670 609 657 L607 533 Q608 520 620 521 Z" fill="#FAFBEF" stroke="#FAFBEF" stroke-width="1.5"/>
+<text x="622" y="552" font-size="20" font-weight="600" fill="#35483C" >3  确定性检查</text>
+<text x="622" y="582" font-size="15" font-weight="400" fill="#667C62" >碰撞 · 越界 · 几何断言</text>
+<text x="622" y="606" font-size="15" font-weight="400" fill="#667C62" >坐标与数值由程序核对</text>
+<text x="622" y="640" font-size="14" font-weight="400" fill="#427C67" >geometry / 版面断言</text>
+<path d="M854 596 H874" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M888 521 Q998.0 518 1108 521 Q1121 521 1119 534 L1121 657 Q1120 671 1108 669 Q998.0 672 888 670 Q875 670 877 657 L875 533 Q876 520 888 521 Z" fill="#FAFBEF" stroke="#FAFBEF" stroke-width="1.5"/>
+<text x="890" y="552" font-size="20" font-weight="600" fill="#35483C" >4  逐拍审片</text>
+<text x="890" y="582" font-size="15" font-weight="400" fill="#667C62" >双模型家族 + 美术审查</text>
+<text x="890" y="606" font-size="15" font-weight="400" fill="#667C62" >只退回被点名的那一镜</text>
+<text x="890" y="640" font-size="14" font-weight="400" fill="#427C67" >review_film / 审片结论</text>
+<path d="M998 670 V700 H194 V672" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
+<text x="600" y="726" font-size="17" font-weight="400" fill="#667C62" text-anchor="middle">审片不通过只退回对应镜头：改源码 → 重渲 → 复审</text>
+<text x="72" y="756" font-size="17" font-weight="400" fill="#667C62" >剧本 · 镜头源码 · 审片意见 · 关键帧随任务落盘，可追到具体某一镜</text>
+<path d="M600 780 V796 H316 V810" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M60 813 Q316.0 810 572 813 Q585 813 583 826 L585 939 Q584 953 572 951 Q316.0 954 60 952 Q47 952 49 939 L47 825 Q48 812 60 813 Z" fill="#FFFEF8" stroke="#9D9C88" stroke-width="1.5"/>
+<text x="72" y="846" font-size="22" font-weight="600" fill="#3D413C" >03  整片与导出</text>
+<text x="72" y="878" font-size="18" font-weight="400" fill="#757669" >跨镜一致性审查 · 配乐 · 片头片尾</text>
+<text x="72" y="904" font-size="17" font-weight="400" fill="#757669" >全镜过审后由代码确定性触发导出</text>
+<text x="72" y="932" font-size="15" font-weight="400" fill="#427C67" >final.mp4 · review-package.json · quality.json</text>
+<path d="M586 882 H604" fill="none" stroke="#8A9780" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M620 813 Q880.0 810 1140 813 Q1153 813 1151 826 L1153 939 Q1152 953 1140 951 Q880.0 954 620 952 Q607 952 609 939 L607 825 Q608 812 620 813 Z" fill="#FFFEF8" stroke="#9D9C88" stroke-width="1.5"/>
+<text x="632" y="846" font-size="22" font-weight="600" fill="#3D413C" >管理员审核与发布</text>
+<text x="632" y="878" font-size="18" font-weight="400" fill="#757669" >完整观看 · 逐镜放行或提意见</text>
+<text x="632" y="904" font-size="17" font-weight="400" fill="#757669" >通过后随当天每日课程发布</text>
+<text x="632" y="932" font-size="15" font-weight="400" fill="#427C67" >backend/routers/admin_daily_courses.py</text>
+<text x="48" y="980" font-size="15" font-weight="400" fill="#757669" >实线为主流程；虚线为审片回退，只重做被点名的那一镜。管理员放行后按当前源码直接渲染全部镜头。</text>
+  </g>
+</svg>

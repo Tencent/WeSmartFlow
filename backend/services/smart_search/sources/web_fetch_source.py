@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any, Optional
 from urllib.parse import urljoin
 
@@ -11,6 +12,26 @@ from integrations import IntegrationHttpClient, IntegrationPolicy
 from integrations.http import redact_url, validate_public_http_url
 from .base_source import BaseSource
 from ..models import SearchResult
+
+
+def _decode(response) -> str:
+    """Use the charset a page declares in <meta> when the HTTP header has none.
+
+    Without it, GBK/GB2312 pages decode as UTF-8 into replacement characters.
+    """
+    if response.charset_encoding:
+        return response.text
+    raw = response.content
+    match = re.search(
+        rb"""<meta[^>]+charset=["']?\s*([A-Za-z0-9_\-]+)""", raw[:4096], re.I
+    )
+    if match:
+        try:
+            return raw.decode(match.group(1).decode("ascii"), errors="replace")
+        except LookupError:
+            pass
+    return response.text
+
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +120,7 @@ class WebFetchSource(BaseSource):
             response = await self._http.request("GET", current_url, headers=headers)
             try:
                 if not response.is_redirect:
-                    return response.text
+                    return _decode(response)
                 location = response.headers.get("location")
                 if not location:
                     raise ValueError("重定向响应缺少目标地址")

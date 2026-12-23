@@ -557,6 +557,74 @@ async def test_workflow_resume() -> None:
     check("续跑后能读到上游 checkpoint 数据", outputs["second"]["got"] == "第一步产物")
 
 
+async def test_workflow_fractional_progress() -> None:
+    print("\n── 8.2b Workflow 小数权重进度 ──")
+
+    import random
+
+    from agent_core.agent.workflow import (
+        MemoryCheckpointStore,
+        Node,
+        NodeDoneEvent,
+        NodeSkippedEvent,
+        Workflow,
+        WorkflowDoneEvent,
+    )
+    from agent_core.runtime import new_context
+
+    def make(nid: str):
+        async def _run(inputs, ctx):
+            return {"v": nid}
+
+        return _run
+
+    def build(weights: dict, declared: List[str]) -> "Workflow":
+        return Workflow([Node(n, run=make(n), weight=weights[n]) for n in declared])
+
+    async def pcts(wf, store=None):
+        evs = [e async for e in wf.stream({}, new_context(), store)]
+        done = [e.pct for e in evs if isinstance(e, (NodeDoneEvent, NodeSkippedEvent))]
+        return done, any(isinstance(e, WorkflowDoneEvent) for e in evs)
+
+    # 声明顺序 != 层内执行顺序（按 id 排序）时，分子/分母累加顺序不同，
+    # 浮点误差会让 int() 截断后停在 99%。固定种子的随机权重覆盖该情形。
+    rng = random.Random(7)
+    bad_final, bad_order = 0, 0
+    for _ in range(200):
+        k = rng.randint(3, 10)
+        ids = [f"n{i}" for i in range(k)]
+        weights = {i: round(rng.uniform(0.01, 1.0), 2) for i in ids}
+        declared = ids[:]
+        rng.shuffle(declared)
+        got, finished = await pcts(build(weights, declared))
+        if not finished or got[-1] != 100:
+            bad_final += 1
+        if got != sorted(got) or min(got) < 0 or max(got) > 100:
+            bad_order += 1
+    check(
+        "小数权重（乱序声明）完成时进度恒为 100",
+        bad_final == 0,
+        f"{bad_final}/200 次未到 100",
+    )
+    check("进度单调不减且在 0-100 内", bad_order == 0, f"{bad_order}/200")
+
+    # 截断误差：0.29/1.0*100 == 28.999999999999996
+    got, _ = await pcts(build({"a": 0.29, "b": 0.71}, ["a", "b"]))
+    check("0.29 权重的中间进度为 29 而非 28", got == [29, 100], str(got))
+
+    # 断点续跑：部分节点已 checkpoint，完成时同样要到 100
+    ids = ["c", "a", "d", "b"]
+    weights = {"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4}
+    wf = build(weights, ids)
+    store = MemoryCheckpointStore()
+    ctx = new_context()
+    await store.save(ctx.run_id, "a", {"v": "a"})
+    await store.save(ctx.run_id, "b", {"v": "b"})
+    evs = [e async for e in wf.stream({}, ctx, store)]
+    got = [e.pct for e in evs if isinstance(e, (NodeDoneEvent, NodeSkippedEvent))]
+    check("续跑（含跳过节点）进度达 100", bool(got) and got[-1] == 100, str(got))
+
+
 async def test_workflow_optional_and_retry() -> None:
     print("\n── 8.3 Workflow 可选节点与重试 ──")
 
@@ -791,6 +859,7 @@ async def main() -> int:
     await test_registry_build_agent()
     await test_workflow_dag()
     await test_workflow_resume()
+    await test_workflow_fractional_progress()
     await test_workflow_optional_and_retry()
     await test_structured_think()
     test_business_imports()

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from config import SESSIONS_DIR
 from models.session import (
@@ -155,7 +155,17 @@ class SessionRepository(BaseRepository):
                 return schema
         return None
 
-    def get_all(self, user_id: str, limit: int = 20) -> list[SessionSchema]:
+    def get_all(
+        self,
+        user_id: str,
+        limit: int = 20,
+        is_live: Optional[Callable[[str], bool]] = None,
+    ) -> list[SessionSchema]:
+        """``is_live(session_id)``：生成任务是否仍在进程内运行。
+
+        正在规划大纲的沉浸式课程虽然还没有任何产出，也要出现在历史里，
+        否则用户切到后台后找不到它；任务已不在（失败 / 重启）的空壳仍然隐藏。
+        """
         rows = self._fetchall(
             "SELECT * FROM sessions WHERE user_id=? ORDER BY created_at DESC LIMIT ?",
             (user_id, limit * 3),  # 预多取，下面再过滤掉空壳
@@ -189,6 +199,11 @@ class SessionRepository(BaseRepository):
                 and not schema.files
                 and generated_chapters == 0
                 and stage in ("", "planning", "failed")
+                and not (
+                    is_live is not None
+                    and workspace.get("generation_status") in ("running", "background")
+                    and is_live(schema.id)
+                )
             ):
                 continue
 

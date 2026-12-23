@@ -24,6 +24,8 @@ from .base import BaseSchema
 #     chapter_exercises           章节习题 markdown
 #     chapter_audio               章节音频包（主资源 audio/manifest.json，伴生 frame_xxx.wav）
 #     chapter_notes               章节讲解稿 speaker_notes.json
+#   ─ AI 生成（个性化视频学习） ─
+#     explainer_video             Code2Video 个性化讲解视频（主资源 final.mp4，伴生 cover.jpg / subtitles / story）
 
 
 class DocumentSchema(BaseSchema):

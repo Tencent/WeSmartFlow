@@ -35,9 +35,15 @@ class ResolvedFile:
 
 
 def _check_owner(doc: DocumentSchema, user_id: str) -> None:
-    if doc.user_id != user_id:
-        # 不暴露存在性差异
-        raise DocumentNotFound(doc.id)
+    if doc.user_id == user_id:
+        return
+    # 已发布的每日课程产物对所有登录用户只读开放
+    from services.daily_courses.access import can_read_document
+
+    if can_read_document(doc.user_id, doc.generated_from_session_id, user_id):
+        return
+    # 不暴露存在性差异
+    raise DocumentNotFound(doc.id)
 
 
 def _safe_under(p: Path, root: Path) -> Path:
@@ -121,10 +127,28 @@ def _load_doc(doc_id: str, user_id: str) -> DocumentSchema:
     return doc
 
 
+def _safe_under_allowed_roots(p: Path, doc: DocumentSchema) -> Path:
+    """校验主资源路径位于允许的数据根目录下。
+
+    普通文档严格限定在 ``DOCUMENTS_DIR`` 下；``explainer_video`` 由视频学习模块
+    写入 ``DATA_DIR / "user_videos"``，同样以 ``Path.is_relative_to`` 做严格边界检查。
+    """
+    roots = [DOCUMENTS_DIR]
+    if doc.file_type == "explainer_video":
+        roots.append(DATA_DIR / "user_videos")
+    last_err: AssetPathInvalid | None = None
+    for root in roots:
+        try:
+            return _safe_under(p, root)
+        except AssetPathInvalid as exc:
+            last_err = exc
+    raise last_err or AssetPathInvalid(str(p))
+
+
 def resolve_main(doc_id: str, user_id: str) -> ResolvedFile:
     """解析 doc 主资源：``DATA_DIR/{storage_key}``。"""
     doc = _load_doc(doc_id, user_id)
-    abs_path = _safe_under(DATA_DIR / doc.storage_key, DOCUMENTS_DIR)
+    abs_path = _safe_under_allowed_roots(DATA_DIR / doc.storage_key, doc)
     if not abs_path.is_file():
         raise DocumentNotFound(doc_id)
     return ResolvedFile(doc=doc, abs_path=abs_path, is_asset=False)

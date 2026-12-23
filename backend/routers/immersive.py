@@ -164,6 +164,10 @@ async def generate_immersive(
                 status_code=400,
                 detail=guard_result.reason,
             )
+        # 审核期间用户已"取消并离开"：不再创建会话/启动后台任务，避免产生孤儿任务
+        if await request.is_disconnected():
+            logger.info("沉浸式生成在审核阶段被客户端取消: user=%s", safe_log(user_id))
+            raise HTTPException(status_code=499, detail="客户端已取消")
 
     topic = req.topic.strip()
     reused_session = False
@@ -492,7 +496,7 @@ async def complete_session(
     response_model=CourseListResponse,
     responses=standard_error_responses(401),
 )
-async def list_courses(
+def list_courses(
     user_id: str = Depends(get_current_user),
 ):
     """列出当前用户已生成的沉浸式课程。

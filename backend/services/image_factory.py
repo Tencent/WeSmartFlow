@@ -21,45 +21,68 @@ from services.provider_gateway import get_provider_gateway
 
 logger = logging.getLogger(__name__)
 
-# 与历史 agents/tools/image_gen_factory.py 的默认值保持一致
-_DEFAULT_API_KEY = "any"
-_DEFAULT_BASE_URL = "http://localhost:8080/v1"
+
+class ImageNotConfiguredError(ValueError):
+    """图像生成未配置（API Key / Base URL 缺失）。
+
+    继承 ValueError：``generate_html_card`` / ``generate_card`` 的
+    ``except (ValueError, RuntimeError)`` 降级分支据此不注册图片工具。
+    """
+
+
+def _clean(value) -> str:
+    return (value or "").strip()
 
 
 def _read_config(user_id: str) -> dict:
-    """读取图像生成配置：用户设置优先，回退环境变量与内置默认值。
+    """读取图像生成配置：用户设置优先，回退环境变量；缺失即为空串（未配置）。
 
-    凭据与地址必须成对取值：平台 ``IMG_API_KEY`` 只能发往平台 ``IMG_BASE_URL``。
-    用户若只改了 ``img_base_url`` 而没有自己的 key，其地址会被忽略，
-    否则任意登录用户都能把平台密钥重定向到自己的服务器。
+    凭据与地址成对取值：用户填了自己的 Key 就只用用户的配置，否则整套使用平台配置，
+    防止用户自定义 ``img_base_url`` 重定向平台 ``IMG_API_KEY``。
+    不再提供“any / localhost”这类历史默认值（issue #62）。
     """
     try:
         from database import get_setting
 
-        user_key = (get_setting(user_id, "img_api_key") or "").strip()
-        if user_key:
-            api_key = user_key
-            base_url = get_setting(user_id, "img_base_url") or os.getenv(
-                "IMG_BASE_URL", _DEFAULT_BASE_URL
-            )
-        else:
-            api_key = os.getenv("IMG_API_KEY", _DEFAULT_API_KEY)
-            base_url = os.getenv("IMG_BASE_URL", _DEFAULT_BASE_URL)
-
-        return {
-            "api_key": api_key,
-            "base_url": base_url,
-            "model": get_setting(user_id, "img_model")
-            or os.getenv("IMG_MODEL")
-            or None,
+        user = {
+            k: _clean(get_setting(user_id, f"img_{k}"))
+            for k in ("api_key", "base_url", "model")
         }
     except Exception:  # pylint: disable=broad-except
-        logger.warning("图像生成配置读取失败（使用默认值）", exc_info=True)
-        return {
-            "api_key": os.getenv("IMG_API_KEY", _DEFAULT_API_KEY),
-            "base_url": os.getenv("IMG_BASE_URL", _DEFAULT_BASE_URL),
-            "model": os.getenv("IMG_MODEL") or None,
-        }
+        logger.warning("图像生成用户配置读取失败（回退环境变量）", exc_info=True)
+        user = {"api_key": "", "base_url": "", "model": ""}
+    # 成套取值：用户填了自己的 Key 就只用用户的 Key / Base URL / 模型；
+    # 否则整套使用平台配置。逐字段混用会把平台 Key 发往用户填写的地址，
+    # 或把用户 Key 发往平台网关。
+    if user["api_key"]:
+        return {**user, "model": user["model"] or None}
+    return {
+        "api_key": _clean(os.getenv("IMG_API_KEY")),
+        "base_url": _clean(os.getenv("IMG_BASE_URL")),
+        "model": _clean(os.getenv("IMG_MODEL")) or None,
+    }
+
+
+def _missing(cfg: dict) -> list[str]:
+    return [
+        name
+        for name, key in (("API Key", "api_key"), ("Base URL", "base_url"))
+        if not cfg[key]
+    ]
+
+
+def missing_image_config(user_id: str) -> list[str]:
+    """返回缺失的必填配置项名（空列表 = 已配置）。
+
+    ``/api/settings/features`` 与 :func:`get_image_gen` 共用本判定，
+    保证“设置页显示可用 ⇔ 工具可构造”。
+    """
+    return _missing(_read_config(user_id))
+
+
+def is_image_configured(user_id: str) -> bool:
+    """图像生成是否可用（Key 与 Base URL 均已配置）。"""
+    return not missing_image_config(user_id)
 
 
 def _attach_hooks(
@@ -145,8 +168,19 @@ def get_image_gen(
         user_id:    用户 ID，用于读配置与额度归属。
         with_quota: 是否启用事前拦截（默认 True）；系统级调用传 False。
         scene:      用量归因场景（见 usage_meter.VALID_SCENES）。
+
+    Raises:
+        ImageNotConfiguredError: Key 或 Base URL 缺失（ValueError 子类）。
+            调用方应捕获并降级为“不注册图片工具”，而不是把注定失败的
+            客户端交给 Agent 在运行时报错。
     """
     cfg = _read_config(user_id)
+    missing = _missing(cfg)
+    if missing:
+        raise ImageNotConfiguredError(
+            f"图像生成未配置：缺少 {' / '.join(missing)}，"
+            "请在设置页或 .env（IMG_API_KEY / IMG_BASE_URL）中配置"
+        )
     provider = os.getenv("IMG_PROVIDER", "qwen").strip().lower()
 
     if provider == "openai":
@@ -164,4 +198,9 @@ def get_image_gen(
     return _attach_hooks(client, user_id=user_id, scene=scene, with_quota=with_quota)
 
 
-__all__ = ["get_image_gen"]
+__all__ = [
+    "ImageNotConfiguredError",
+    "get_image_gen",
+    "is_image_configured",
+    "missing_image_config",
+]

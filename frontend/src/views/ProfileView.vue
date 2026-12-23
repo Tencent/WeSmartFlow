@@ -184,60 +184,56 @@
             </div>
           </div>
 
-          <!-- Knowledge brain overview -->
+          <!-- Learning heatmap (migrated from retired DashboardView) -->
           <div class="card ov-card">
             <div class="section-header">
-              <h3 class="section-title">知识大脑概览</h3>
-              <button class="link-btn" @click="$router.push('/graph')">
-                进入大脑 →
-              </button>
+              <h3 class="section-title">学习热力图</h3>
+              <span class="hm-range">最近 3 个月</span>
             </div>
-            <!-- 无节点提示 -->
-            <div v-if="!subjects.length" class="empty-tip">
-              暂无知识节点，去学习吧 🚀
+            <div class="hm-legend">
+              <span class="hm-legend-label">少</span>
+              <span class="hm-legend-cell hm-lv0" title="0 分钟" />
+              <span class="hm-legend-cell hm-lv1" title="1-30 分钟" />
+              <span class="hm-legend-cell hm-lv2" title="31-60 分钟" />
+              <span class="hm-legend-cell hm-lv3" title="61-120 分钟" />
+              <span class="hm-legend-cell hm-lv4" title="120 分钟以上" />
+              <span class="hm-legend-label">多</span>
+              <span class="hm-legend-note">悬停查看当日学习分钟数</span>
             </div>
-            <!-- Subject rows -->
-            <div v-else class="mastery-list">
-              <div v-for="s in subjects" :key="s.name" class="mastery-row">
-                <div class="mr-label">
-                  <span class="mr-dot" :style="{ background: s.color }" />
-                  <span>{{ s.name }}</span>
-                  <span class="mr-nodes">{{ s.nodes }}个节点</span>
-                </div>
-                <div class="mr-bar">
-                  <div class="progress-bar" style="flex: 1">
-                    <div
-                      class="progress-fill"
-                      :style="{ width: s.mastery + '%', background: s.color }"
-                    />
-                  </div>
-                  <span class="mr-val" :style="{ color: s.color }"
-                    >{{ s.mastery }}%</span
-                  >
-                </div>
+            <div class="heatmap-wrap">
+              <div class="heatmap-weekdays">
+                <span>日</span><span /><span>二</span><span /><span>四</span
+                ><span /><span>六</span>
               </div>
-            </div>
-            <!-- Total stats -->
-            <div class="graph-totals">
-              <div class="gt-item">
-                <div class="gt-val text-gradient">
-                  {{ graphTotals.total }}
+              <div class="heatmap-grid">
+                <div
+                  v-for="(week, wi) in heatmapWeeks"
+                  :key="wi"
+                  class="hm-col"
+                >
+                  <div
+                    v-for="(cell, di) in week"
+                    :key="di"
+                    class="hm-cell"
+                    :class="{
+                      'hm-empty': !cell,
+                      'hm-today': cell?.isToday,
+                      'hm-lv0': cell && cell.minutes === 0,
+                      'hm-lv1': cell && cell.minutes > 0 && cell.minutes <= 30,
+                      'hm-lv2': cell && cell.minutes > 30 && cell.minutes <= 60,
+                      'hm-lv3':
+                        cell && cell.minutes > 60 && cell.minutes <= 120,
+                      'hm-lv4': cell && cell.minutes > 120,
+                    }"
+                    :title="
+                      cell
+                        ? cell.isToday
+                          ? `今天 · ${cell.minutes}min`
+                          : `${cell.month}/${cell.day} · ${cell.minutes}min`
+                        : ''
+                    "
+                  />
                 </div>
-                <div class="gt-label">知识节点</div>
-              </div>
-              <div class="gt-divider" />
-              <div class="gt-item">
-                <div class="gt-val text-gradient">
-                  {{ graphTotals.edges }}
-                </div>
-                <div class="gt-label">关联边</div>
-              </div>
-              <div class="gt-divider" />
-              <div class="gt-item">
-                <div class="gt-val text-gradient">
-                  {{ graphTotals.weak }}
-                </div>
-                <div class="gt-label">待突破</div>
               </div>
             </div>
           </div>
@@ -245,14 +241,15 @@
       </template>
     </div>
 
-    <!-- About Me tab -->
-    <div v-if="activeTab === '关于我'" class="tab-content">
+    <!-- Learning profile tab -->
+    <div v-if="activeTab === '学习画像'" class="tab-content">
       <div class="about-form">
         <div class="about-header">
           <div class="about-header-text">
-            <h3 class="about-title">关于我</h3>
+            <h3 class="about-title">学习画像 · 让 AI 导师真正懂你</h3>
             <p class="about-desc">
-              这些信息会作为背景上下文提供给 AI，帮助它更好地了解你
+              你填写的背景、目标与讲解偏好具有最高优先级，将直接用于 1 对 1
+              辅导、定制视频与资料精读
             </p>
           </div>
           <button
@@ -326,20 +323,23 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { userApi, nodeApi } from "@/api";
+import { userApi } from "@/api";
 import { useAuth } from "@/composables/useAuth.js";
 
-const { setUserProfile } = useAuth();
+const { user: authUser, userName: authUserName, setUserProfile } = useAuth();
 
 const activeTab = ref("概览");
-const tabs = ["概览", "成就", "关于我"];
+const tabs = ["概览", "学习画像", "成就"];
 
 // ── 用户信息（后端） ──────────────────────────────────────
-const userInfo = ref(null); // UserSchema
-const userName = computed(() => userInfo.value?.name || "User");
+const userInfo = ref(authUser.value || null); // UserSchema
+const userName = computed(
+  () =>
+    userInfo.value?.name || authUser.value?.name || authUserName.value || "",
+);
 const avatarChar = computed(() => {
-  const name = userInfo.value?.name || "U";
-  return name.charAt(0).toUpperCase();
+  const name = userName.value;
+  return name ? name.charAt(0).toUpperCase() : "U";
 });
 
 // 编辑弹窗
@@ -367,18 +367,15 @@ async function saveEdit() {
 // ── 后端数据 ──────────────────────────────────────────────
 const loading = ref(true);
 const dashboard = ref(null); // DashboardStats
-const allNodes = ref([]); // NodeBrief[]
 
 async function fetchData() {
   try {
-    const [userData, dashData, nodesData] = await Promise.all([
+    const [userData, dashData] = await Promise.all([
       userApi.getMe(),
       userApi.getDashboard(),
-      nodeApi.getAll(),
     ]);
     userInfo.value = userData;
     dashboard.value = dashData;
-    allNodes.value = nodesData;
     // 同步 about 数据
     if (userInfo.value?.about) {
       Object.assign(aboutData.value, userInfo.value.about);
@@ -456,45 +453,46 @@ const maxHours = computed(() =>
   Math.max(...weekData.value.map((d) => d.hours), 0.1),
 );
 
-// ── 知识大脑学科概览 ──────────────────────────────────────
-const TAG_COLORS = [
-  "#6366f1",
-  "#10b981",
-  "#a855f7",
-  "#f59e0b",
-  "#3b82f6",
-  "#ef4444",
-  "#14b8a6",
-];
+// ── 3 个月学习热力图（迁自原“今日学习”） ───────────────────
+const hmToday = new Date();
+hmToday.setHours(0, 0, 0, 0);
+const hmStartDay = new Date(hmToday);
+hmStartDay.setDate(hmToday.getDate() - 12 * 7 + 1);
+const hmFirstSunday = new Date(hmStartDay);
+hmFirstSunday.setDate(hmFirstSunday.getDate() - hmFirstSunday.getDay());
+const HM_COLS = 13;
 
-const subjects = computed(() => {
-  const nodes = allNodes.value;
-  if (!nodes.length) return [];
-  const map = {}; // tag -> { total, sumMastery }
-  nodes.forEach((n) => {
-    const tag = (n.tags && n.tags[0]) || "其他";
-    if (!map[tag]) map[tag] = { total: 0, sumMastery: 0 };
-    map[tag].total++;
-    map[tag].sumMastery += n.mastery_level || 0;
-  });
-  return Object.entries(map)
-    .sort((a, b) => b[1].total - a[1].total)
-    .slice(0, 6)
-    .map(([name, v], i) => ({
-      name,
-      nodes: v.total,
-      mastery: Math.round((v.sumMastery / v.total) * 100),
-      color: TAG_COLORS[i % TAG_COLORS.length],
-    }));
+function toLocalDateStr(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+const logMap = computed(() => {
+  const map = {};
+  for (const log of dashboard.value?.study_logs || []) {
+    map[log.date] = (map[log.date] || 0) + (log.minutes || 0);
+  }
+  return map;
 });
 
-const graphTotals = computed(() => {
-  const nodes = allNodes.value;
-  const total = nodes.length;
-  const edges = nodes.reduce((s, n) => s + (n.relations?.length || 0), 0);
-  const weak = nodes.filter((n) => (n.mastery_level || 0) < 0.4).length;
-  return { total, edges, weak };
-});
+const heatmapWeeks = computed(() =>
+  Array.from({ length: HM_COLS }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => {
+      const date = new Date(hmFirstSunday);
+      date.setDate(hmFirstSunday.getDate() + w * 7 + d);
+      if (date < hmStartDay || date > hmToday) return null;
+      const key = toLocalDateStr(date);
+      return {
+        minutes: logMap.value[key] ?? 0,
+        month: date.getMonth() + 1,
+        day: date.getDate(),
+        isToday: date.getTime() === hmToday.getTime(),
+      };
+    }),
+  ),
+);
 
 // ── 关于我 ───────────────────────────────────────────────
 const aboutFields = [
@@ -839,7 +837,9 @@ const achievements = computed(() => {
 .bc-bar {
   position: relative;
   width: 100%;
-  border-radius: 4px 4px 0 0;
+  max-width: 44px;
+  margin: 0 auto;
+  border-radius: 6px 6px 0 0;
   min-height: 4px;
   transition: height 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -868,82 +868,97 @@ const achievements = computed(() => {
   font-weight: 600;
 }
 
-/* Mastery */
-.mastery-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.mastery-row {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.mr-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-.mr-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.mr-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.mr-val {
+/* Heatmap */
+.hm-range {
   font-size: 11px;
-  font-weight: 700;
-  width: 30px;
-  text-align: right;
-}
-.mr-nodes {
-  font-size: 10px;
   color: var(--text-dim);
-  margin-left: auto;
 }
-.link-btn {
-  font-size: 12px;
-  color: var(--brand-light);
-  background: none;
-  border: none;
-  cursor: pointer;
-  opacity: 0.8;
-}
-.link-btn:hover {
-  opacity: 1;
-}
-.graph-totals {
+.hm-legend {
   display: flex;
-  background: var(--bg-hover);
-  border-radius: var(--radius-md);
-  padding: 12px;
-  margin-top: 14px;
-}
-.gt-item {
-  flex: 1;
-  text-align: center;
-}
-.gt-val {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-}
-.gt-label {
+  align-items: center;
+  gap: 4px;
   font-size: 10px;
-  color: var(--text-dim);
-  margin-top: 2px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
 }
-.gt-divider {
-  width: 1px;
-  background: var(--border);
+.hm-legend-label {
+  color: var(--text-dim);
+}
+.hm-legend-cell {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+.hm-legend-note {
+  margin-left: 8px;
+  color: var(--text-dim);
+  font-size: 10px;
+}
+.heatmap-wrap {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+  width: 100%;
+}
+.heatmap-weekdays {
+  display: flex;
+  flex-direction: column;
+  font-size: 9px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  text-align: right;
+  justify-content: space-around;
+  padding: 1px 0;
+}
+.heatmap-weekdays span {
+  line-height: 1;
+}
+.heatmap-grid {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.hm-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.hm-cell {
+  flex: 1;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: transform 0.12s;
+  min-height: 0;
+}
+.hm-cell:hover:not(.hm-empty) {
+  transform: scale(1.18);
+}
+.hm-empty {
+  visibility: hidden;
+}
+.hm-lv0 {
+  background: var(--bg-active);
+}
+.hm-lv1 {
+  background: rgba(99, 102, 241, 0.25);
+}
+.hm-lv2 {
+  background: rgba(99, 102, 241, 0.5);
+}
+.hm-lv3 {
+  background: rgba(99, 102, 241, 0.75);
+}
+.hm-lv4 {
+  background: #6366f1;
+}
+.hm-today {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--brand-dim);
 }
 
 /* Achievements */

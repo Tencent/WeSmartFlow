@@ -136,6 +136,11 @@ class DocumentService:
                     (),
                 )
                 conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_document_hash_user_hash "
+                    "ON document_hash(user_id, content_hash)",
+                    (),
+                )
+                conn.execute(
                     "INSERT INTO document_hash (user_id, content_hash, doc_id, created_at) "
                     "VALUES (?,?,?,datetime('now'))",
                     (user_id, content_hash, doc_id),

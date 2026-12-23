@@ -6,7 +6,7 @@
 - 文件：data/sessions/{session_id}.json 与 {session_id}_workspace.json
 - KG 库：concept / concept_edge / facet / observation / proposal
 
-导入策略：merge into current user。同 id upsert；所有 user_id 重写为当前登录用户。
+导入策略：merge into current user（仅允许写入/更新归属当前登录用户自身的记录，严禁跨用户接管）。
 """
 
 from __future__ import annotations
@@ -29,6 +29,10 @@ router = APIRouter(prefix="/api/backup", tags=["backup"])
 
 SCHEMA_VERSION = 1
 _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+
+# 普通用户备份/恢复允许写入的 KG 用户私有表；其余共享知识图谱表（concept/concept_edge/facet/proposal）
+# 禁止普通用户通过 /api/backup/import 覆盖篡改。
+KG_USER_OWNED_TABLES = {"observation"}
 
 MAIN_EXPORT_TABLES = {
     "profile": {
@@ -136,6 +140,34 @@ def _table_pk_columns(conn, table: str) -> list[str]:
     return [name for _idx, name in pk]
 
 
+_UNIQUE_CONFLICTS: dict[str, list[str]] = {
+    "user_profile_facts": ["user_id", "category", "key"],
+    "user_profile_skills": ["user_id", "skill_name"],
+    "user_profile_overview": ["user_id"],
+    "daily_plans": ["user_id", "date"],
+    "daily_briefs": ["user_id", "date"],
+    "graph_view_profiles": ["user_id", "view_type"],
+    "concept": ["slug"],
+    "concept_edge": ["src_id", "dst_id", "relation_type"],
+}
+
+
+def _existing_owner_for_key(
+    conn, table: str, key_cols: list[str], cleaned: dict[str, Any]
+) -> tuple[bool, str | None]:
+    """查询指定冲突键组合是否已存在记录，返回 (exists, owner_user_id)。"""
+    if not key_cols or not all(c in cleaned for c in key_cols):
+        return False, None
+    where = " AND ".join(f"{c}=?" for c in key_cols)
+    row = conn.execute(
+        f"SELECT user_id FROM {table} WHERE {where} LIMIT 1",
+        tuple(cleaned[c] for c in key_cols),
+    ).fetchone()
+    if row is None:
+        return False, None
+    return True, row[0]
+
+
 def _upsert_row(
     conn, table: str, row: dict[str, Any], *, user_id: str | None = None
 ) -> None:
@@ -143,40 +175,85 @@ def _upsert_row(
     if not cols:
         return
     cleaned = {k: v for k, v in row.items() if k in cols}
-    if user_id and "user_id" in cols:
+    has_user_col = "user_id" in cols
+    if has_user_col:
+        if not user_id:
+            raise HTTPException(403, f"表 {table} 必须绑定当前用户身份")
         cleaned["user_id"] = user_id
     if not cleaned:
         return
+
+    preferred = _UNIQUE_CONFLICTS.get(table, [])
+    pk_cols = _table_pk_columns(conn, table)
+
+    # 1) 写前归属校验：无论按主键还是业务唯一键命中，只要已存在行归属其他用户，立即拒绝（禁止跨用户过户/覆盖）
+    existing_own_pk = False
+    if has_user_col:
+        candidate_keys: list[list[str]] = []
+        if pk_cols:
+            candidate_keys.append(pk_cols)
+        elif "id" in cols:
+            candidate_keys.append(["id"])
+        if preferred and preferred not in candidate_keys:
+            candidate_keys.append(preferred)
+
+        for idx, kcols in enumerate(candidate_keys):
+            exists, owner = _existing_owner_for_key(conn, table, kcols, cleaned)
+            if exists:
+                if owner != user_id:
+                    raise HTTPException(
+                        403,
+                        f"备份中的 {table} 记录与已有其他用户数据冲突，已拒绝覆盖",
+                    )
+                if idx == 0:
+                    existing_own_pk = True
+
+        # documents.storage_key 安全防护：备份不含文件体，禁止导入时篡改或伪造任意存储路径指向他人文件
+        if table == "documents":
+            if existing_own_pk:
+                cleaned.pop("storage_key", None)
+            else:
+                cleaned["storage_key"] = ""
+
     keys = list(cleaned.keys())
     placeholders = ",".join("?" for _ in keys)
     columns = ",".join(keys)
-    unique_conflicts = {
-        "user_profile_facts": ["user_id", "category", "key"],
-        "user_profile_skills": ["user_id", "skill_name"],
-        "user_profile_overview": ["user_id"],
-        "daily_plans": ["user_id", "date"],
-        "daily_briefs": ["user_id", "date"],
-        "graph_view_profiles": ["user_id", "view_type"],
-        "concept": ["slug"],
-        "concept_edge": ["src_id", "dst_id", "relation_type"],
-    }
-    preferred = unique_conflicts.get(table, [])
-    pk_cols = _table_pk_columns(conn, table)
-    conflict_cols = (
-        preferred
-        if preferred and all(c in cleaned for c in preferred)
-        else (pk_cols or (["id"] if "id" in cols else []))
-    )
-    update_keys = [k for k in keys if k not in conflict_cols]
-    if not conflict_cols or not update_keys:
-        sql = f"INSERT OR REPLACE INTO {table} ({columns}) VALUES ({placeholders})"
+
+    if existing_own_pk and pk_cols and all(c in cleaned for c in pk_cols):
+        conflict_cols = pk_cols
+    elif preferred and all(c in cleaned for c in preferred):
+        conflict_cols = preferred
     else:
-        updates = ",".join(f"{k}=excluded.{k}" for k in update_keys)
-        conflict = ",".join(conflict_cols)
-        sql = (
-            f"INSERT INTO {table} ({columns}) VALUES ({placeholders}) "
-            f"ON CONFLICT({conflict}) DO UPDATE SET {updates}"
-        )
+        conflict_cols = pk_cols or (["id"] if "id" in cols else [])
+
+    # 绝不允许把 user_id 放入 DO UPDATE SET，防止任何冲突路径改写记录归属
+    update_keys = [
+        k
+        for k in keys
+        if k not in conflict_cols and (not has_user_col or k != "user_id")
+    ]
+    if has_user_col:
+        if not conflict_cols or not update_keys:
+            sql = f"INSERT OR IGNORE INTO {table} ({columns}) VALUES ({placeholders})"
+        else:
+            updates = ",".join(f"{k}=excluded.{k}" for k in update_keys)
+            conflict = ",".join(conflict_cols)
+            # SQL 层二次归属兜底：即使并发竞争也绝不更新其他用户的行
+            sql = (
+                f"INSERT INTO {table} ({columns}) VALUES ({placeholders}) "
+                f"ON CONFLICT({conflict}) DO UPDATE SET {updates} "
+                f"WHERE {table}.user_id = excluded.user_id"
+            )
+    else:
+        if not conflict_cols or not update_keys:
+            sql = f"INSERT OR IGNORE INTO {table} ({columns}) VALUES ({placeholders})"
+        else:
+            updates = ",".join(f"{k}=excluded.{k}" for k in update_keys)
+            conflict = ",".join(conflict_cols)
+            sql = (
+                f"INSERT INTO {table} ({columns}) VALUES ({placeholders}) "
+                f"ON CONFLICT({conflict}) DO UPDATE SET {updates}"
+            )
     conn.execute(sql, tuple(cleaned[k] for k in keys))
 
 
@@ -254,9 +331,28 @@ def export_backup(user_id: str = Depends(get_current_user)):
                 _safe_session_path(sid, "_workspace.json"), {}
             )
 
+    user_session_ids = {s["id"] for s in payload["sessions"]["metadata"] if s.get("id")}
     with get_kg_db() as conn:
         for key, table in KG_EXPORT_TABLES.items():
-            payload["kg"][key] = _rows(conn, table, None)
+            if table == "observation":
+                # 严格按当前用户过滤，杜绝泄露其他用户的 session_id 与对话证据
+                rows = conn.execute(
+                    "SELECT * FROM observation WHERE user_id=?", (user_id,)
+                ).fetchall()
+                payload["kg"][key] = [dict(r) for r in rows]
+            elif table == "proposal":
+                # 仅导出与当前用户本人会话关联的 proposal，不泄露他人 session_id / evidence
+                if user_session_ids:
+                    ph = ",".join("?" for _ in user_session_ids)
+                    rows = conn.execute(
+                        f"SELECT * FROM proposal WHERE session_id IN ({ph})",
+                        tuple(user_session_ids),
+                    ).fetchall()
+                    payload["kg"][key] = [dict(r) for r in rows]
+                else:
+                    payload["kg"][key] = []
+            else:
+                payload["kg"][key] = _rows(conn, table, None)
 
     content = json.dumps(payload, ensure_ascii=False, indent=2)
     filename = f"wesmartflow-backup-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
@@ -284,6 +380,39 @@ def import_backup(payload: dict[str, Any], user_id: str = Depends(get_current_us
         "session_workspace_files": 0,
     }
 
+    sessions_payload = payload.get("sessions") or {}
+    messages_map = sessions_payload.get("messages") or {}
+    workspaces_map = sessions_payload.get("workspaces") or {}
+    if not isinstance(messages_map, dict) or not isinstance(workspaces_map, dict):
+        raise HTTPException(400, "sessions.messages 与 sessions.workspaces 必须是对象")
+
+    # 预先校验全部待写会话文件路径合法性（防止路径穿越）
+    validated_msg_writes: list[tuple[str, Path, list[Any]]] = []
+    for sid, messages in messages_map.items():
+        if not isinstance(sid, str):
+            raise HTTPException(400, "非法的 session_id 类型")
+        validated_msg_writes.append(
+            (
+                sid,
+                _safe_session_path(sid, ".json"),
+                messages if isinstance(messages, list) else [],
+            )
+        )
+    validated_ws_writes: list[tuple[str, Path, dict[str, Any]]] = []
+    for sid, workspace in workspaces_map.items():
+        if not isinstance(sid, str):
+            raise HTTPException(400, "非法的 session_id 类型")
+        validated_ws_writes.append(
+            (
+                sid,
+                _safe_session_path(sid, "_workspace.json"),
+                workspace if isinstance(workspace, dict) else {},
+            )
+        )
+
+    kg_payload = payload.get("kg") or {}
+    obs_rows = kg_payload.get("observations") or []
+
     with get_db() as conn:
         user_payload = payload.get("user") or {}
         if user_payload:
@@ -310,35 +439,60 @@ def import_backup(payload: dict[str, Any], user_id: str = Depends(get_current_us
             section_data = payload.get(section) or {}
             for key, table in mapping.items():
                 for row in section_data.get(key) or []:
+                    if not isinstance(row, dict):
+                        continue
                     _upsert_row(conn, table, dict(row), user_id=user_id)
                     stats["main_rows"] += 1
 
-        for row in (payload.get("sessions") or {}).get("metadata") or []:
+        for row in sessions_payload.get("metadata") or []:
+            if not isinstance(row, dict):
+                continue
             _upsert_row(conn, "sessions", dict(row), user_id=user_id)
             stats["main_rows"] += 1
 
-    sessions = payload.get("sessions") or {}
-    for sid, messages in (sessions.get("messages") or {}).items():
-        _write_json_file(
-            _safe_session_path(sid, ".json"),
-            messages if isinstance(messages, list) else [],
-        )
-        stats["session_message_files"] += 1
-    for sid, workspace in (sessions.get("workspaces") or {}).items():
-        _write_json_file(
-            _safe_session_path(sid, "_workspace.json"),
-            workspace if isinstance(workspace, dict) else {},
-        )
-        stats["session_workspace_files"] += 1
+        # 事务提交前，校验所有待写会话文件与 observation 引用的 session_id 必须严格归属当前用户
+        all_file_sids = {sid for sid, _, _ in validated_msg_writes} | {
+            sid for sid, _, _ in validated_ws_writes
+        }
+        for sid in all_file_sids:
+            owner_row = conn.execute(
+                "SELECT user_id FROM sessions WHERE id=? LIMIT 1", (sid,)
+            ).fetchone()
+            if owner_row is None or owner_row[0] != user_id:
+                raise HTTPException(
+                    403,
+                    f"无权写入不属于当前用户的会话文件: {sid}",
+                )
 
+        # 校验待导入 observation 中携带的 session_id 不能指向其他用户的会话
+        for row in obs_rows:
+            if not isinstance(row, dict):
+                continue
+            obs_sid = str(row.get("session_id") or "").strip()
+            if obs_sid:
+                owner_row = conn.execute(
+                    "SELECT user_id FROM sessions WHERE id=? LIMIT 1", (obs_sid,)
+                ).fetchone()
+                if owner_row is not None and owner_row[0] != user_id:
+                    raise HTTPException(
+                        403,
+                        f"无权关联属于其他用户的会话记录: {obs_sid}",
+                    )
+
+    # 先写 KG 私有表（仅允许当前用户写入 observation；共享图谱表 concept/edge/facet/proposal 禁止普通用户覆盖）
     with get_kg_db() as conn:
-        kg_payload = payload.get("kg") or {}
-        for key, table in KG_EXPORT_TABLES.items():
-            for row in kg_payload.get(key) or []:
-                row = dict(row)
-                if table == "observation" and "user_id" in row and row.get("user_id"):
-                    row["user_id"] = user_id
-                _upsert_row(conn, table, row, user_id=None)
-                stats["kg_rows"] += 1
+        for row in obs_rows:
+            if not isinstance(row, dict):
+                continue
+            _upsert_row(conn, "observation", dict(row), user_id=user_id)
+            stats["kg_rows"] += 1
+
+    # DB 事务全部安全通过后，再落盘已验证归属的会话文件
+    for _sid, path, messages in validated_msg_writes:
+        _write_json_file(path, messages)
+        stats["session_message_files"] += 1
+    for _sid, path, workspace in validated_ws_writes:
+        _write_json_file(path, workspace)
+        stats["session_workspace_files"] += 1
 
     return {"ok": True, "mode": "merge", "stats": stats}

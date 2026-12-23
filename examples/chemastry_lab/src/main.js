@@ -14,7 +14,7 @@ try {
 
 let platformHref = "";
 try {
-  platformHref = sessionStorage.getItem(platformKey) ? "/#/explore" : "";
+  platformHref = sessionStorage.getItem(platformKey) ? "/#/discover?tab=worlds" : "";
 } catch {
   /* Stay standalone when storage is unreadable. */
 }

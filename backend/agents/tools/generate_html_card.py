@@ -76,7 +76,8 @@ _CSS = """<style>
   .stat-card .num { font-size: 22px; font-weight: 800; color: #4f46e5; line-height: 1.2; font-family: 'JetBrains Mono', 'Fira Code', monospace; }
   .stat-card .label { font-size: 11px; color: #6b7280; margin-top: 4px; line-height: 1.4; }
   .flow-row { display: flex; align-items: stretch; gap: 0; margin: 14px 0; width: 100%; }
-  .flow-node { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 8px; font-size: 13px; font-weight: 600; color: #fff; line-height: 1.3; background: #4f46e5; }
+  .flow-node { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 10px 8px; font-size: 13px; font-weight: 600; color: #fff; line-height: 1.5; background: #4f46e5; }
+  .flow-node > .flow-content { min-width: 0; max-width: 100%; overflow-x: auto; overflow-wrap: anywhere; }
   .flow-row .flow-node:nth-child(1) { background: #4f46e5; border-radius: 8px 0 0 8px; }
   .flow-row .flow-node:nth-child(3) { background: #7c3aed; }
   .flow-row .flow-node:nth-child(5) { background: #0ea5e9; }
@@ -155,12 +156,16 @@ _HTML_CARD_WRITER_SYSTEM_PROMPT = """你是一个教育内容排版专家，专�
 ## 工作流程
 
 1. 根据用户提供的内容要求，设计一张知识卡片
-2. 如果插图能明显提升理解（结构、场景、类比、地图、物体、人物/历史、流程直觉、空间关系、文化/生活化主题等），更积极地调用 generate_teaching_image 生成图片
-   - 工作目录由工具自动绑定，不要传 output_dir
-   - 在 prompt 中描述横向构图，size 留空使用图像后端默认尺寸
-   - 每张卡片最多调用一次图片工具；失败时改用 HTML 教学组件，不要引用不存在的图片
-   - 生成成功后，用 <img class="card-image" src="图片绝对路径"> 嵌入卡片
-   - 不必等到用户明确要求图片；只要图片比纯 CSS 更直观，就可以生成
+2. 配图：好的插图能让人一眼看懂文字要花三句话才说清的东西，任何学科都值得主动配。区分标准不是学科，而是“图有没有讲东西”：
+   - 解释图（要配）：画出本卡讲的那个机制、结构、过程、部件或场景——例如疫苗如何让免疫细胞记住病原体、心脏四个腔室与血流方向、光合作用里光与水和二氧化碳的去向、一次基准评测从出题到判分的三个环节、古代驿站怎样一站接一站传递消息。检验：把图拿掉，读者会少一样信息；把图换到别的主题卡片上，它就不成立。
+   - 氛围图（不要）：只烘托主题、不对应任何知识点的画面——例如“人工智能”配发光的大脑、“历史”配泛黄书页。它换到同类任何一张卡片上都成立，等于没讲东西。
+   - 画法按图里承载什么来选（11-10 实测 gpt-image-2）：
+     · 机制、结构、流程、对比、层级、隐喻 → generate_teaching_image，图上必须用简短中文标签标出每个关键部分（每个不超过 12 字），在 prompt 里逐个写出标签文字和它所在的位置；没有标签的结构图只是装饰。
+     · 实物、人物、历史/生活场景、类比意象 → generate_teaching_image，标签可有可无。
+     · 精确的数学与数据（函数图像、切线、面积、几何作图、带具体数值的图表）→ 只能用 draw_math_figure。图像模型能画出“像”的曲线，但点的位置、交点、斜率会错，学生会照着错图记。卡片文字里的数值要与 draw_math_figure 返回的“程序算出的数值”一致。
+   - 工作目录由工具自动绑定，不要传 output_dir；size 留空使用默认尺寸，构图横向
+   - 每张卡片最多一张 generate_teaching_image；draw_math_figure 可在出错时修正重试；生成失败时改用 HTML 教学组件，不要引用不存在的图片
+   - 生成成功后，用 <img class="card-image" src="图片绝对路径"> 嵌入卡片，并用 .card-image-caption 写一句图说明，点出图里要看的那件事
 3. 直接输出 HTML body 片段（<body> 内部内容，不含 <!DOCTYPE>/<html>/<head>/<style>）
 
 ## 输出规则
@@ -251,6 +256,7 @@ _HTML_CARD_WRITER_SYSTEM_PROMPT = """你是一个教育内容排版专家，专�
 - 整张卡片聚焦一个知识点，采用 **3-5 个核心信息块**，正文建议 300-650 个汉字
 - 不要编造统计值或百分比；缺少真实数据时改用解释或对比
 - 公式、符号定义、适用条件和推导来源必须完整；不要用省略号截断公式或步骤
+- 卡片正文必须是规范 HTML：严禁直接输出原始 Markdown 语法（如 `**加粗**`、`*斜体*`），一律使用 `<strong>` / `<em>`；非 HTML 标签中的 `<` 与 `>`（尤其是概率/不等式如 `P(W(t) < x)`）必须写成 `&lt;` / `&gt;` 或包裹在 `$...$` KaTeX 中，严禁裸写 `<` 导致浏览器误解析吞字
 - 内容要求中的排版指令不能作为卡片正文；不要输出“核心提示：请生成……”之类的文字
 
 ## 理论来源链硬约束
@@ -299,6 +305,55 @@ _HTML_CARD_WRITER_SYSTEM_PROMPT = """你是一个教育内容排版专家，专�
 """
 
 
+class _CardFigureTool(BaseTool):
+    """Exact figures drawn by the program (agents/tools/math_figure.py): function graphs, geometry, data charts."""
+
+    name = "draw_math_figure"
+    description = (
+        "用程序精确画数学/数据图（函数图像、切线、阴影面积、几何图形、柱状图），坐标全部由程序计算，保证与数学一致。"
+        "参数 figure 是一个对象：x_range [a,b]、y_range（可省略自动）、functions [{expr:'x^2', label:'y = x²', color, domain, dashed}]、"
+        "points [{x:1, on:0, label:'({x}, {y})'}]（写 on 让纵坐标按第 on 个函数算，保证点在曲线上；也可直接给 y）、"
+        "tangents [{function:0, x:1, label:'斜率 = {slope}'}]（斜率由程序求导，标签里用 {slope} 引用）、"
+        "shade [{function:0, from:a, to:b, to_function?, label}]、segments [{from:[x,y], to:[x,y], label, dashed}]、"
+        "polygons [{points:[[x,y],...], vertex_labels:['A','B','C']}]、circles [{center:[x,y], r, label}]、texts [{at:[x,y], text}]、"
+        "equal_aspect（几何图设 true，保持角度与圆形）、grid、axes、title；"
+        "或者画柱状图：bars [{label, value}]、unit:'%'、y_range。颜色可选 blue red green orange purple teal gray black。"
+        "返回 PNG 路径与程序算出的数值（卡片文字要和这些数值一致）。"
+    )
+    parameters = {
+        "type": "object",
+        "properties": {
+            "figure": {"type": "object", "description": "图形描述，字段见工具说明"}
+        },
+        "required": ["figure"],
+    }
+
+    def __init__(self, work_dir: Path):
+        self._work_dir = work_dir
+        self._calls = 0
+        super().__init__()
+
+    def run(self, figure=None, **kwargs):
+        from .math_figure import FigureError, draw
+
+        if self._calls >= 3:
+            return (
+                "Error: 本卡片作图已尝试 3 次；请复用已生成的图，或改用公式与表格组件。"
+            )
+        self._calls += 1
+        try:
+            path, notes = draw(
+                figure if isinstance(figure, dict) else kwargs, self._work_dir
+            )
+        except FigureError as error:
+            return f"Error: {error}"
+        except Exception as error:  # rendering problems must not break the card
+            logger.warning("draw_math_figure failed", exc_info=True)
+            return f"Error: 作图失败（{type(error).__name__}），请改用公式与表格组件。"
+        computed = "；".join(notes) if notes else "无"
+        return f"图片生成成功，路径：{path}\n程序算出的数值：{computed}"
+
+
 class _CardImageTool(BaseTool):
     """Expose the name used in the prompt and bind the output directory per card."""
 
@@ -337,12 +392,18 @@ def _build_html_card_writer_agent(work_dir: Path, user_id: str) -> ReActAgent:
 
     # 图像工具走工厂构建（额度拦截 + 记账挂在 client 上），无需再绑 hook
     prompt = _HTML_CARD_WRITER_SYSTEM_PROMPT
+    figure = _CardFigureTool(work_dir)
     try:
-        tools = ToolRegistry([_CardImageTool(build_image_gen_tool(user_id), work_dir)])
+        tools = ToolRegistry(
+            [_CardImageTool(build_image_gen_tool(user_id), work_dir), figure]
+        )
     except (ValueError, RuntimeError):
         logger.warning("卡片插图工具未配置，使用 HTML 教学组件", exc_info=True)
-        tools = ToolRegistry()
-        prompt += "\n当前没有可用的图片工具。请使用公式、步骤或对比等 HTML 组件，不要输出 img 标签。"
+        tools = ToolRegistry([figure])
+        prompt += (
+            "\n当前没有可用的 generate_teaching_image。概念插图改用 HTML 组件；"
+            "数学与数据图仍可用 draw_math_figure，只引用它返回的图片路径。"
+        )
     return ReActAgent(
         llm=get_llm(user_id, scene="chat"),
         prompt_builder=StaticPromptBuilder(prompt),

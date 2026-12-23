@@ -1,6 +1,7 @@
 """Offline regressions for HTML cards; no model calls or production database writes."""
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,53 @@ from agents.tools.html_card_document import (
 VALID_CARD = '<h1 class="card-title">惯性</h1><p class="card-body">物体具有保持原有运动状态的性质，质量越大，惯性越大。</p>'
 
 
+@unittest.skipUnless(
+    os.getenv("RUN_HTML_CARD_BROWSER_TESTS") == "1", "需 Chromium 和本地 KaTeX"
+)
+class CardFlowBrowserTests(unittest.TestCase):
+    def test_issue_132_flow_math_and_line_break_do_not_overlap(self):
+        from playwright.sync_api import sync_playwright
+
+        katex = Path(__file__).resolve().parents[2] / "frontend/node_modules/katex/dist"
+        raw = (
+            VALID_CARD + '<div class="flow-row"><div class="flow-node">'
+            r'<span id="lead">主路</span> $W$（$d\times d$）<br><span id="next">冻结，不参与训练</span></div>'
+            '<div class="flow-arrow"></div><div class="flow-node">输出</div></div>'
+        )
+        body, _ = prepare_card_html(raw, title="惯性")
+        # The sanitizer strips IDs: position direct spans relative to the rendered formula.
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for width in (800, 375):
+                with self.subTest(width=width):
+                    page = browser.new_page(viewport={"width": width, "height": 700})
+                    page.set_content(
+                        f'<!doctype html>{card._CSS}<div class="card">{body}</div>'
+                    )
+                    page.add_style_tag(path=katex / "katex.min.css")
+                    page.add_script_tag(path=katex / "katex.min.js")
+                    page.add_script_tag(path=katex / "contrib/auto-render.min.js")
+                    page.evaluate(
+                        "renderMathInElement(document.body, {delimiters: [{left: '$', right: '$', display: false}]})"
+                    )
+                    positions = page.locator(".flow-node").first.evaluate("""node => {
+                        const box = node.querySelector('.flow-content');
+                        const [lead, next] = [box.firstElementChild, box.lastElementChild];
+                        const formulas = node.querySelectorAll('.katex');
+                        const a = lead.getBoundingClientRect(), b = formulas[0].getBoundingClientRect();
+                        const c = next.getBoundingClientRect(), r = node.getBoundingClientRect();
+                        return {sameLine: a.bottom > b.top && b.bottom > a.top, below: c.top >= a.bottom,
+                                inside: b.left >= r.left && b.right <= r.right && c.bottom <= r.bottom,
+                                math: node.querySelectorAll('.katex').length};
+                    }""")
+                    self.assertEqual(
+                        positions,
+                        {"sameLine": True, "below": True, "inside": True, "math": 2},
+                    )
+                    page.close()
+            browser.close()
+
+
 class CardDocumentTests(unittest.TestCase):
     def test_nested_math_and_unicode_survive_without_instruction_filler(self):
         formula = r"$$\sum_{i=1}^{n} x_i = \frac{n(n+1)}{2}$$"
@@ -39,6 +87,26 @@ class CardDocumentTests(unittest.TestCase):
         self.assertIn("𠮷", result)
         short, _ = prepare_card_html(VALID_CARD, title="惯性")
         self.assertNotIn("核心提示", short)
+
+    def test_flow_node_mixed_content_is_a_single_idempotent_layout_item(self):
+        body = (
+            VALID_CARD + '<div class="flow-row"><div class="flow-node">主路 '
+            r"$W$（$d\times d$）<br><strong>冻结</strong>，不参与训练</div>"
+            '<div class="flow-arrow"></div><div class="flow-node">输出</div></div>'
+        )
+        rendered, _ = prepare_card_html(body, title="惯性")
+        again, _ = prepare_card_html(rendered, title="惯性")
+        self.assertEqual(again, rendered)
+        node = dom.fragment_fromstring(rendered, create_parent="div").find_class(
+            "flow-node"
+        )[0]
+        self.assertFalse(node.text)
+        self.assertEqual(len(node), 1)
+        self.assertEqual(node[0].get("class"), "flow-content")
+        self.assertEqual(
+            node[0].text_content(), r"主路 $W$（$d\times d$）冻结，不参与训练"
+        )
+        self.assertEqual(len(node[0].findall("br")), 1)
 
     def test_full_document_and_nested_titles_have_one_hosted_style(self):
         raw = """```html

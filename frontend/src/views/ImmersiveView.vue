@@ -103,17 +103,34 @@
                 <span class="st-topic-name">{{ currentTopic }}</span>
               </div>
             </div>
-            <button
-              v-if="
-                imHasPendingGeneration &&
-                !imBackgroundProcessing &&
-                !imGenerating
-              "
-              class="im-toolbar-resume-btn"
-              @click="imResumeGenerate"
-            >
-              ▶ 继续生成
-            </button>
+            <div class="im-toolbar-actions">
+              <button
+                v-if="imVideoLearningAllowed && !imReadonly"
+                class="im-toolbar-micro-btn"
+                type="button"
+                :disabled="imCreatingMicroVideo || !imChapters.length"
+                :title="
+                  !imChapters.length
+                    ? '等待首个章节生成后即可生成本章微动画'
+                    : '针对当前章节核心难点，30–75 秒生成一段 15 秒内嵌微动画'
+                "
+                @click="createImMicroVideo"
+              >
+                {{ imCreatingMicroVideo ? "启动中…" : "🎬 本章微动画" }}
+              </button>
+              <button
+                v-if="
+                  imHasPendingGeneration &&
+                  !imBackgroundProcessing &&
+                  !imGenerating &&
+                  !imReadonly
+                "
+                class="im-toolbar-resume-btn"
+                @click="imResumeGenerate"
+              >
+                ▶ 继续生成
+              </button>
+            </div>
           </div>
 
           <div v-if="imRestoreError" class="im-resume-banner" role="alert">
@@ -309,7 +326,7 @@
                               4,
                             )"
                             :key="kp"
-                            >{{ kp }}</span
+                            >{{ formatKpText(kp) }}</span
                           >
                         </div>
                       </div>
@@ -824,6 +841,23 @@
                   </div>
                 </div>
 
+                <div
+                  v-else-if="block.type === 'micro_video'"
+                  class="canvas-micro-video"
+                >
+                  <MicroVideoCard
+                    v-if="block.data?.lessonId"
+                    :lesson-id="block.data.lessonId"
+                    :title="block.title || ''"
+                    @ask="handleImMicroVideoAsk"
+                    @updated="onImMicroVideoUpdated(block, $event)"
+                  />
+                  <div v-else class="html-card-loading">
+                    <span class="gen-pulse" />
+                    <span>正在启动 15 秒微动画...</span>
+                  </div>
+                </div>
+
                 <div v-else class="canvas-fallback">
                   <pre>{{ block }}</pre>
                 </div>
@@ -1032,7 +1066,15 @@
                 <div>
                   <div class="im-agent-header-title">智流辅导 Agent</div>
                   <div class="im-agent-header-status">
-                    {{ imAgentGenerating ? "正在思考..." : "在线" }}
+                    {{
+                      imAgentGenerating
+                        ? "正在思考..."
+                        : imGenerating
+                          ? "正在制作课件..."
+                          : imBackgroundProcessing
+                            ? "后台制作中"
+                            : "在线"
+                    }}
                   </div>
                 </div>
               </div>
@@ -1152,6 +1194,7 @@
                     <button
                       class="im-agent-send"
                       :class="{ active: imAgentInput.trim() }"
+                      :disabled="imAgentGenerating || !imAgentInput.trim()"
                       @click="sendImAgentMsg(imAgentInput)"
                     >
                       <svg
@@ -1185,8 +1228,12 @@
         <div class="leave-confirm-card">
           <div class="lc-icon">⚠️</div>
           <div class="lc-title">确认离开？</div>
-          <div class="lc-desc">
+          <div v-if="currentSessionId" class="lc-desc">
             当前正在生成内容。你可以让它在后台继续，也可以停止生成并保留已经完成的内容。
+          </div>
+          <div v-else class="lc-desc">
+            任务还在准备阶段（内容检查 /
+            初始化），尚未开始生成，离开将取消本次生成。
           </div>
           <div class="lc-actions">
             <button
@@ -1196,18 +1243,14 @@
               留在当前页
             </button>
             <button
+              v-if="currentSessionId"
               class="btn btn-ghost btn-sm"
-              :disabled="!currentSessionId"
               @click="leaveInBackground"
             >
               后台继续
             </button>
-            <button
-              class="btn btn-danger btn-sm"
-              :disabled="!currentSessionId"
-              @click="stopAndLeave"
-            >
-              停止并离开
+            <button class="btn btn-danger btn-sm" @click="stopAndLeave">
+              {{ currentSessionId ? "停止并离开" : "取消并离开" }}
             </button>
           </div>
         </div>
@@ -1219,7 +1262,7 @@
 <script setup>
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from "vue";
 import { useRoute, useRouter, onBeforeRouteLeave } from "vue-router";
-import { sessionApi, BASE_URL, llmApi } from "@/api";
+import { sessionApi, BASE_URL, llmApi, videoLearningApi } from "@/api";
 import {
   authHeaders,
   fetchAsBlobUrl,
@@ -1235,16 +1278,8 @@ import {
 import HtmlCard from "@/components/HtmlCard/HtmlCard.vue";
 import VizCard from "@/components/VizCard/VizCard.vue";
 import QuizCard from "@/components/QuizCard/QuizCard.vue";
-import * as pdfjsLib from "pdfjs-dist/webpack.mjs";
-
-// 使用 npm 包内嵌的 Worker 方案，webpack.mjs 会自动配置 Worker
-// 配置 PDF.js 字体支持（与 ChatView 保持一致，已验证可用）
-pdfjsLib.GlobalWorkerOptions.fontFamily =
-  "'PingFang SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'FandolSong-Regular', 'Droid Sans Fallback', 'SimSun', 'Microsoft YaHei', sans-serif";
-pdfjsLib.GlobalWorkerOptions.useSystemFonts = true;
-pdfjsLib.GlobalWorkerOptions.cMapUrl =
-  "https://unpkg.com/pdfjs-dist@5.6.205/cmaps/";
-pdfjsLib.GlobalWorkerOptions.cMapPacked = true;
+import MicroVideoCard from "@/components/MicroVideoCard/MicroVideoCard.vue";
+import { loadPdfjs, PDFJS_CMAP_URL } from "@/composables/usePdfjs.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -1282,6 +1317,8 @@ const imProgressPhase = computed(() =>
   formatProgressPhase(imGenProgress.value),
 );
 const imRestoreError = ref("");
+// 只读会话（属于平台、对所有人开放的课程）：不续传、不记时长、不提交测验、不在会话里发消息
+const imReadonly = ref(false);
 // 重新进入课程时，若已“完成”的章节缺失 PDF 或缺少可访问 doc_id，可手动触发修复；用户可关闭提示
 const imRepairDismissed = ref(false);
 const imCurrentChapterIndex = ref(0);
@@ -1455,6 +1492,18 @@ const canvasPages = computed(() => {
     });
   }
 
+  // 15秒微动画页：每个独占一页
+  const microVideoBlocks = blocks.filter((b) => b.type === "micro_video");
+  for (const mv of microVideoBlocks) {
+    pages.push({
+      id: `mv_${mv.id}`,
+      label: mv.title || "15秒微动画",
+      icon: "🎬",
+      blocks: [mv],
+      isCard: true,
+    });
+  }
+
   return pages;
 });
 
@@ -1527,7 +1576,9 @@ const imQuizAdvice = ref("");
 // ── 分栏拖拽 ─────────────────────────────────────────────────────
 const chatWidth = ref(null);
 const isDragging = ref(false);
+let activeResizeCleanup = null;
 function startResize(e) {
+  if (activeResizeCleanup) activeResizeCleanup();
   isDragging.value = true;
   const startX = e.clientX;
   const startW = chatWidth.value || window.innerWidth * 0.45;
@@ -1541,7 +1592,9 @@ function startResize(e) {
     isDragging.value = false;
     document.removeEventListener("mousemove", onMove);
     document.removeEventListener("mouseup", onUp);
+    activeResizeCleanup = null;
   }
+  activeResizeCleanup = onUp;
   document.addEventListener("mousemove", onMove);
   document.addEventListener("mouseup", onUp);
 }
@@ -1633,13 +1686,164 @@ function now() {
     minute: "2-digit",
   });
 }
+const IM_AGENT_LABELS = {
+  planner: "课程规划",
+  researcher: "资料检索",
+  tex_writer: "讲义编写",
+  tex: "讲义编写",
+  exercises: "习题命制",
+  exercise_writer: "习题命制",
+  note_writer: "讲稿撰写",
+  notes: "讲稿撰写",
+  audio: "语音合成",
+  tts: "语音合成",
+  tutor: "智流助教",
+};
+
+const IM_TOOL_REPLACEMENTS = [
+  [/\btavily_search\b|\bweb_search\b/gi, "联网检索"],
+  [/\bopenai_image\b|\bgenerate_image\b/gi, "生成配图"],
+  [/\bread_file\b/gi, "读取材料"],
+  [/\bwrite_file\b/gi, "写入讲义"],
+  [/\b(?:compile_latex|latex_to_pdf|pdflatex|xelatex)\b/gi, "编译 PDF"],
+  [/\b(?:search_nodes|kg_search)\b/gi, "检索知识图谱"],
+  [/\blatex_pdf_[a-zA-Z0-9_-]+\b/g, "讲义稿"],
+];
+
+function sanitizeImLogText(raw) {
+  let text = String(raw || "").trim();
+  if (!text) return "";
+  // 隐藏宿主机/临时目录绝对路径，避免泄露内部路径
+  text = text.replace(
+    /(?:\/(?:Users|home|private\/var|var|tmp|opt|mnt)\/[^\s'"`,;)}\]]+)/g,
+    (m) => {
+      if (/\.(?:pdf|tex|md)$/i.test(m)) return "讲义文件";
+      if (/\.(?:png|jpe?g|webp|svg)$/i.test(m)) return "配图文件";
+      return "工作区材料";
+    },
+  );
+  for (const [pattern, label] of IM_TOOL_REPLACEMENTS) {
+    text = text.replace(pattern, label);
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+
+const SUP_MAP = {
+  0: "⁰",
+  1: "¹",
+  2: "²",
+  3: "³",
+  4: "⁴",
+  5: "⁵",
+  6: "⁶",
+  7: "⁷",
+  8: "⁸",
+  9: "⁹",
+  "+": "⁺",
+  "-": "⁻",
+  "(": "⁽",
+  ")": "⁾",
+  n: "ⁿ",
+  i: "ⁱ",
+  s: "ˢ",
+  x: "ˣ",
+  t: "ᵗ",
+  k: "ᵏ",
+  a: "ᵃ",
+  b: "ᵇ",
+  c: "ᶜ",
+  d: "ᵈ",
+  e: "ᵉ",
+  m: "ᵐ",
+  p: "ᵖ",
+  r: "ʳ",
+  y: "ʸ",
+  z: "ᶻ",
+  "/": "⁄",
+  β: "ᵝ",
+  γ: "ᵞ",
+};
+const SUB_MAP = {
+  0: "₀",
+  1: "₁",
+  2: "₂",
+  3: "₃",
+  4: "₄",
+  5: "₅",
+  6: "₆",
+  7: "₇",
+  8: "₈",
+  9: "₉",
+  "+": "₊",
+  "-": "₋",
+  "(": "₍",
+  ")": "₎",
+  a: "ₐ",
+  e: "ₑ",
+  h: "ₕ",
+  i: "ᵢ",
+  j: "ⱼ",
+  k: "ₖ",
+  l: "ₗ",
+  m: "ₘ",
+  n: "ₙ",
+  o: "ₒ",
+  p: "ₚ",
+  r: "ᵣ",
+  s: "ₛ",
+  t: "ₜ",
+  u: "ᵤ",
+  v: "ᵥ",
+  x: "ₓ",
+  ρ: "ᵨ",
+  β: "ᵦ",
+  γ: "ᵧ",
+};
+
+function toMappedScript(str, map) {
+  let out = "";
+  for (const ch of str) {
+    if (!map[ch]) return null;
+    out += map[ch];
+  }
+  return out;
+}
+
+function formatKpText(raw) {
+  let s = String(raw || "").replace(/^\$+|\$+$/g, "");
+  s = s
+    .replace(/\\zeta\b/g, "ζ")
+    .replace(/\\pi\b/g, "π")
+    .replace(/\\Pi\b/g, "Π")
+    .replace(/\\Sigma\b/g, "Σ")
+    .replace(/\\sum\b/g, "Σ")
+    .replace(/\\prod\b/g, "Π")
+    .replace(/\\infty\b/g, "∞")
+    .replace(/\\Re\b/g, "Re")
+    .replace(/\\Im\b/g, "Im")
+    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "$1/$2");
+  s = s.replace(/\^\{([^{}]+)\}|\^([0-9a-zA-Z+-βγ])/g, (m, g1, g2) => {
+    const mapped = toMappedScript(g1 || g2, SUP_MAP);
+    return mapped || m;
+  });
+  s = s.replace(/_\{([^{}]+)\}|_([0-9a-zA-Z+-ρβγ])/g, (m, g1, g2) => {
+    const mapped = toMappedScript(g1 || g2, SUB_MAP);
+    return mapped || m;
+  });
+  return s;
+}
+
 function imAddLog(msg, level = "info") {
+  const cleaned = sanitizeImLogText(msg);
+  if (!cleaned) return;
+  const last = imLogs.value[imLogs.value.length - 1];
+  if (last && last.message === cleaned) return;
   const t = new Date().toLocaleTimeString("zh-CN", {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
   });
-  imLogs.value.push({ time: t, message: msg, level });
+  imLogs.value.push({ time: t, message: cleaned, level });
   nextTick(() => {
     if (imLogRef.value) imLogRef.value.scrollTop = imLogRef.value.scrollHeight;
   });
@@ -1660,23 +1864,112 @@ function blockTypeLabel(block) {
     knowledge_card: "知识卡片",
     viz_card: "交互可视化",
     quiz_card: "练习题",
+    micro_video: "15秒微动画",
     audio: "语音",
     summary: "总结",
   };
   return map[block?.type] || "内容块";
 }
 
-// 当新 block 加入时，自动跳转到对应页面
+// 当新 block 加入时，自动跳转到对应页面；当 block 被移除导致越界时回退到有效页
 watch(
   canvasPages,
   (newPages, oldPages) => {
     if (newPages.length > (oldPages?.length || 0)) {
       // 新增了页面，跳转到最后一页
       currentCanvasPageIndex.value = newPages.length - 1;
+    } else if (
+      newPages.length > 0 &&
+      currentCanvasPageIndex.value >= newPages.length
+    ) {
+      currentCanvasPageIndex.value = newPages.length - 1;
+    } else if (newPages.length === 0) {
+      currentCanvasPageIndex.value = 0;
     }
   },
   { deep: false },
 );
+
+const imVideoLearningAllowed = ref(false);
+const imCreatingMicroVideo = ref(false);
+
+async function createImMicroVideo() {
+  if (
+    imCreatingMicroVideo.value ||
+    !imVideoLearningAllowed.value ||
+    imReadonly.value
+  ) {
+    return;
+  }
+  imCreatingMicroVideo.value = true;
+  try {
+    const ch = imCurrentChapter.value;
+    const topic = String(
+      ch?.title
+        ? `${currentTopic.value}：${ch.title}`
+        : currentTopic.value || "当前章节核心概念",
+    )
+      .trim()
+      .slice(0, 100);
+    const contextParts = [];
+    if (ch?.title)
+      contextParts.push(`当前章节：第 ${ch.chapter_id} 章「${ch.title}」`);
+    if (ch?.summary)
+      contextParts.push(`章节摘要：${String(ch.summary).slice(0, 500)}`);
+    if (Array.isArray(ch?.key_points) && ch.key_points.length) {
+      contextParts.push(`核心要点：${ch.key_points.slice(0, 5).join("；")}`);
+    }
+    const created = await videoLearningApi.createMicro({
+      topic,
+      contextSummary: contextParts.join("\n").slice(0, 1200),
+      sessionId: currentSessionId.value || null,
+      duration: 16,
+    });
+    if (created?.id) {
+      upsertCanvasBlock({
+        id: `mv_${created.id}`,
+        type: "micro_video",
+        title: created.title || topic,
+        status: "ready",
+        chapter_id: ch?.chapter_id ?? null,
+        data: { lessonId: created.id },
+      });
+      imAddLog(`已启动 15 秒微动画「${created.title || topic}」`);
+    }
+  } catch (err) {
+    imAddLog(`启动微动画失败：${err?.message || "请稍后重试"}`, "error");
+  } finally {
+    imCreatingMicroVideo.value = false;
+  }
+}
+
+function handleImMicroVideoAsk(promptText) {
+  if (!promptText) return;
+  imTab.value = "agent";
+  if (imAgentGenerating.value) {
+    imAgentInput.value = promptText;
+    return;
+  }
+  sendImAgentMsg(promptText);
+}
+
+function onImMicroVideoUpdated(block, lesson) {
+  if (!block || !lesson?.title) return;
+  if (block.title !== lesson.title) {
+    upsertCanvasBlock({ ...block, title: lesson.title });
+  }
+}
+
+function removeCanvasBlock(blockId) {
+  if (!blockId) return;
+  const idx = canvasBlocks.value.findIndex((b) => b.id === blockId);
+  if (idx >= 0) {
+    canvasBlocks.value.splice(idx, 1);
+    if (currentCanvasPageIndex.value >= canvasPages.value.length) {
+      currentCanvasPageIndex.value = Math.max(0, canvasPages.value.length - 1);
+    }
+  }
+}
 
 function blockStatusLabel(status) {
   return (
@@ -1884,6 +2177,7 @@ async function reportQuizResult(block) {
     difficulty: difficultyMap[q.difficulty] || "中等",
   }));
 
+  if (imReadonly.value) return;
   try {
     await api.postRaw(`/api/immersive/quiz-result`, {
       headers: { "Content-Type": "application/json" },
@@ -2030,10 +2324,11 @@ async function initPdfBlock(blockId, { force = false } = {}) {
       throw new Error(`响应不是 PDF 文件（${contentType || "未知类型"}）`);
     }
 
+    const pdfjsLib = await loadPdfjs();
     const doc = await pdfjsLib.getDocument({
       url: pdfUrl,
       httpHeaders: authHeaders(),
-      cMapUrl: "https://unpkg.com/pdfjs-dist@5.6.205/cmaps/",
+      cMapUrl: PDFJS_CMAP_URL,
       cMapPacked: true,
     }).promise;
     if (pdfLoadTokens[blockId] !== loadToken) {
@@ -2079,7 +2374,7 @@ async function renderPdfMainPage(blockId, pageNum) {
     canvas = pdfMainCanvasRefs[blockId];
   }
   if (!canvas || !doc) {
-    console.warn("[PDF] renderMain 跳过 canvas=", canvas, "doc=", doc);
+    // 非当前激活页时 canvas 尚未挂载，切换至该页后会由 watcher 重新渲染
     return;
   }
   try {
@@ -2236,8 +2531,14 @@ function applyWorkspacePayload(payload = {}) {
     const incomingIds = new Set(
       payload.canvas_blocks.map((b) => b && b.id).filter(Boolean),
     );
-    canvasBlocks.value = canvasBlocks.value.filter((b) =>
-      incomingIds.has(b.id),
+    const CLIENT_CARD_TYPES = new Set([
+      "micro_video",
+      "knowledge_card",
+      "viz_card",
+      "quiz_card",
+    ]);
+    canvasBlocks.value = canvasBlocks.value.filter(
+      (b) => incomingIds.has(b.id) || CLIENT_CARD_TYPES.has(b.type),
     );
     payload.canvas_blocks.forEach(upsertCanvasBlock);
     // ✅ 兜底：只对"当前选中章节对应的 PDF block"立即加载——
@@ -2363,7 +2664,7 @@ async function imStartGenerate() {
   imCompleted.value = false;
   imProgress.value = 0;
   imCurrentStage.value = "init";
-  imStatusMessage.value = "正在初始化...";
+  imStatusMessage.value = "正在进行内容检查与初始化...";
   imAddLog(`🚀 开始生成课件：${currentTopic.value}`);
   imGenerationAbortController = new AbortController();
   try {
@@ -2376,12 +2677,26 @@ async function imStartGenerate() {
         enable_exercises: enableExercises.value,
       }),
     });
+    if (!res.ok) {
+      const errBody = await res
+        .json()
+        .catch(() => ({ detail: res.statusText }));
+      throw new Error(
+        errBody.detail || errBody.message || `HTTP ${res.status}`,
+      );
+    }
+    if (!res.body) {
+      throw new Error("响应流不可用");
+    }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        buffer += decoder.decode();
+        break;
+      }
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop();
@@ -2394,8 +2709,17 @@ async function imStartGenerate() {
         }
       }
     }
+    if (buffer.trim().startsWith("data: ")) {
+      try {
+        imHandleSSE(JSON.parse(buffer.trim().slice(6).trim()));
+      } catch (e) {
+        console.error("SSE 尾部解析失败：", e);
+      }
+    }
   } catch (e) {
-    imAddLog(`❌ 连接失败: ${e.message}`, "error");
+    if (e?.name !== "AbortError") {
+      imAddLog(`❌ 连接失败: ${e.message}`, "error");
+    }
   } finally {
     imGenerationAbortController = null;
     imGenerating.value = false;
@@ -2426,12 +2750,26 @@ async function imResumeGenerate() {
       signal: imGenerationAbortController.signal,
       body: JSON.stringify({ session_id: currentSessionId.value }),
     });
+    if (!res.ok) {
+      const errBody = await res
+        .json()
+        .catch(() => ({ detail: res.statusText }));
+      throw new Error(
+        errBody.detail || errBody.message || `HTTP ${res.status}`,
+      );
+    }
+    if (!res.body) {
+      throw new Error("响应流不可用");
+    }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        buffer += decoder.decode();
+        break;
+      }
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop();
@@ -2444,8 +2782,17 @@ async function imResumeGenerate() {
         }
       }
     }
+    if (buffer.trim().startsWith("data: ")) {
+      try {
+        imHandleSSE(JSON.parse(buffer.trim().slice(6).trim()));
+      } catch (e) {
+        console.error("SSE 尾部解析失败：", e);
+      }
+    }
   } catch (e) {
-    imAddLog(`❌ 续传失败: ${e.message}`, "error");
+    if (e?.name !== "AbortError") {
+      imAddLog(`❌ 续传失败: ${e.message}`, "error");
+    }
   } finally {
     imGenerationAbortController = null;
     imGenerating.value = false;
@@ -2490,23 +2837,37 @@ async function cancelBackgroundProcessing() {
 
 function imHandleSSE(data) {
   rememberImmersiveSession(data.session_id);
-  const agentType = data.agent_type || "unknown";
+  const rawAgentType = data.agent_type || "";
+  const agentLabel =
+    IM_AGENT_LABELS[rawAgentType] || rawAgentType || "课程助手";
   const eventType = data.event_type || "unknown";
   const step = data.step || 0;
-  let content =
-    data.content && data.content.length
-      ? data.content.length > 15
-        ? data.content.substring(0, 15) + "..."
-        : data.content
-      : "";
+  const rawContent = sanitizeImLogText(data.content || "");
+  const content =
+    rawContent.length > 48 ? rawContent.substring(0, 48) + "…" : rawContent;
   switch (data.type) {
-    case "progress":
+    case "session_created":
+    case "heartbeat":
+    case "ping":
+    case "keepalive":
+      if (data.session_id && !currentSessionId.value) {
+        currentSessionId.value = data.session_id;
+      }
+      break;
+    case "progress": {
       imProgress.value = data.pct || 0;
-      imStatusMessage.value = data.message || "";
+      imStatusMessage.value = sanitizeImLogText(data.message || "");
       if (data.stage) imCurrentStage.value = data.stage;
       if (data.stage === "done") imCompleted.value = true;
-      imAddLog(data.message);
+      // 避免与 outline 事件紧接着重复打印“大纲完成”
+      if (
+        imStatusMessage.value &&
+        !/^大纲(?:生成)?完成/.test(imStatusMessage.value)
+      ) {
+        imAddLog(imStatusMessage.value);
+      }
       break;
+    }
     case "outline":
       imOutline.value = data.data;
       imTab.value = "agent";
@@ -2596,37 +2957,48 @@ function imHandleSSE(data) {
       handleWorkspaceUpdate(data);
       break;
     case "agent_event": {
-      let logMessage, logLevel;
+      let logMessage = "";
+      let logLevel = "info";
       switch (eventType) {
         case "start":
-          logMessage = `🤖 ${agentType} 开始执行: ${content}`;
+          logMessage = content
+            ? `🤖 ${agentLabel}开始执行：${content}`
+            : `🤖 ${agentLabel}开始执行`;
           logLevel = "info";
           break;
         case "think":
-          logMessage = `💭 ${agentType} 思考 (步骤${step}): ${content}`;
+          if (!content) break;
+          logMessage = `💭 ${agentLabel}思考（第 ${step} 步）：${content}`;
           logLevel = "info";
           break;
         case "tool_call":
-          logMessage = `🛠️ ${agentType} : ${content}`;
+          logMessage = content
+            ? `🛠️ ${agentLabel}：${content}`
+            : `🛠️ ${agentLabel}正在调用工具`;
           logLevel = "info";
           break;
         case "tool_result":
-          logMessage = `✅ ${agentType} : ${content}`;
+          logMessage = content
+            ? `✅ ${agentLabel}：${content}`
+            : `✅ ${agentLabel}完成当前步骤`;
           logLevel = "success";
           break;
         case "finish":
-          logMessage = `🏁 ${agentType} : ${content}`;
+          logMessage = content
+            ? `🏁 ${agentLabel}完成：${content}`
+            : `🏁 ${agentLabel}完成`;
           logLevel = "success";
           break;
         default:
-          logMessage = `🔍 ${agentType} : ${eventType} - ${content}`;
-          logLevel = "info";
+          if (content) {
+            logMessage = `📌 ${agentLabel}：${content}`;
+          }
       }
-      imAddLog(logMessage, logLevel);
+      if (logMessage) imAddLog(logMessage, logLevel);
       break;
     }
     default:
-      imAddLog(`🔍 收到未知事件: ${data.type}`, "info");
+      console.debug("[Immersive] 忽略未处理的 SSE 事件:", data.type);
       break;
   }
 }
@@ -2671,10 +3043,11 @@ async function imSelectChapter(idx) {
         throw new Error(`响应不是 PDF 文件（${contentType || "未知类型"}）`);
       }
 
+      const pdfjsLib = await loadPdfjs();
       const doc = await pdfjsLib.getDocument({
         url: pdfUrl,
         httpHeaders: authHeaders(),
-        cMapUrl: "https://unpkg.com/pdfjs-dist@5.6.205/cmaps/",
+        cMapUrl: PDFJS_CMAP_URL,
         cMapPacked: true,
       }).promise;
       imPdfDocMap.set(pdfUrl, doc);
@@ -2761,30 +3134,55 @@ async function imRenderPage(doc, pageNum) {
 // }
 
 // ── 音频播放 ─────────────────────────────────────────────────────
+let imCurrentAudioBlobUrl = "";
+let imAgentStreamController = null;
+
+function stopCurrentAudio() {
+  if (imCurrentAudio) {
+    imCurrentAudio.onended = null;
+    imCurrentAudio.onerror = null;
+    imCurrentAudio.pause();
+    imCurrentAudio = null;
+  }
+  if (imCurrentAudioBlobUrl) {
+    URL.revokeObjectURL(imCurrentAudioBlobUrl);
+    imCurrentAudioBlobUrl = "";
+  }
+  imIsPlaying.value = false;
+}
+
+function destroyAllPdfDocs() {
+  for (const doc of pdfDocMap.values()) {
+    doc?.destroy?.().catch(() => {});
+  }
+  pdfDocMap.clear();
+  for (const doc of imPdfDocMap.values()) {
+    doc?.destroy?.().catch(() => {});
+  }
+  imPdfDocMap.clear();
+}
+
 function imPlayAudio(audioUrl = "") {
   const targetUrl = audioUrl || imCurrentAudioUrl.value;
   if (!targetUrl) return;
   if (imIsPlaying.value && imCurrentAudio) {
-    imCurrentAudio.pause();
-    imIsPlaying.value = false;
+    stopCurrentAudio();
     return;
   }
-  if (imCurrentAudio) imCurrentAudio.pause();
+  stopCurrentAudio();
   const audioPath = targetUrl.replace(BASE_URL, "");
   fetchAsBlobUrl(audioPath)
     .then((blobUrl) => {
+      stopCurrentAudio();
+      imCurrentAudioBlobUrl = blobUrl;
       imCurrentAudio = new Audio(blobUrl);
       imCurrentAudio.play().catch((e) => {
         imAddLog(`音频播放失败: ${e.message}`, "error");
-        imIsPlaying.value = false;
+        stopCurrentAudio();
       });
       imIsPlaying.value = true;
-      const cleanup = () => {
-        imIsPlaying.value = false;
-        URL.revokeObjectURL(blobUrl);
-      };
-      imCurrentAudio.onended = cleanup;
-      imCurrentAudio.onerror = cleanup;
+      imCurrentAudio.onended = stopCurrentAudio;
+      imCurrentAudio.onerror = stopCurrentAudio;
     })
     .catch((e) => {
       imAddLog(`音频加载失败: ${e.message}`, "error");
@@ -2800,6 +3198,9 @@ watch(imCurrentPage, () => {
 });
 
 // ── 智流 Agent 对话 ─────────────────────────────────────────────
+const READONLY_AGENT_HINT =
+  "这是平台统一发布的公开课程，暂不支持在课程内向辅导 Agent 提问。可以前往「学习」继续追问。";
+
 async function sendImAgentMsg(text) {
   if (!text || !text.trim() || imAgentGenerating.value) return;
   imAgentGenerating.value = true;
@@ -2823,153 +3224,200 @@ async function sendImAgentMsg(text) {
     ? `当前正在学习「${currentTopic.value}」第${ch.chapter_id}章「${ch.title}」`
     : `当前正在学习「${currentTopic.value}」`;
   try {
+    if (imReadonly.value) {
+      imAgentMessages.value[imAgentMessages.value.length - 1] = {
+        role: "assistant",
+        thinking: false,
+        content: READONLY_AGENT_HINT,
+        html: renderMd(READONLY_AGENT_HINT),
+        time: now(),
+      };
+      imAgentGenerating.value = false;
+      return;
+    }
     if (currentSessionId.value) {
       const agentText = `[智流Agent] ${contextInfo}\n\n用户问题：${text}`;
       const idx = imAgentMessages.value.length - 1;
       let fullContent = "";
       // 记录本轮生成的卡片占位 ID → canvasBlock ID 的映射
       const cardSlotMap = new Map();
-      sessionApi.streamMessage(currentSessionId.value, agentText, {
-        onToolCall: (id, tool, args) => {
-          const parsedArgs =
-            typeof args === "string" ? JSON.parse(args || "{}") : args || {};
-          if (tool === "generate_html_card") {
-            const cardTitle = parsedArgs.title || "知识卡片";
-            const blockId = `card_${id}`;
-            cardSlotMap.set(id, blockId);
-            upsertCanvasBlock({
-              id: blockId,
-              type: "knowledge_card",
-              title: cardTitle,
-              status: "generating",
-              data: { fileId: null },
-            });
-          }
-          if (tool === "generate_interactive_viz") {
-            const cardTitle = parsedArgs.title || "交互可视化";
-            const blockId = `viz_${id}`;
-            cardSlotMap.set(id, blockId);
-            upsertCanvasBlock({
-              id: blockId,
-              type: "viz_card",
-              title: cardTitle,
-              status: "generating",
-              data: { vizId: null },
-            });
-          }
-          if (tool === "create_quiz") {
-            const cardTitle = parsedArgs.question
-              ? parsedArgs.question.slice(0, 20) + "…"
-              : "练习题";
-            const blockId = `quiz_${id}`;
-            cardSlotMap.set(id, blockId);
-            upsertCanvasBlock({
-              id: blockId,
-              type: "quiz_card",
-              title: cardTitle,
-              status: "generating",
-              data: { quizId: null },
-            });
-          }
-        },
-        onToolResult: (id, tool, args, result) => {
-          const blockId = cardSlotMap.get(id);
-          if (!blockId) return;
-          const cardArgs =
-            typeof args === "string" ? JSON.parse(args || "{}") : args || {};
-          if (tool === "generate_html_card") {
-            try {
-              const data =
-                typeof result === "string" ? JSON.parse(result) : result;
-              if (data?.file_id) {
-                upsertCanvasBlock({
-                  id: blockId,
-                  type: "knowledge_card",
-                  title: cardArgs.title || "知识卡片",
-                  status: "ready",
-                  data: { fileId: data.file_id },
-                });
-              }
-            } catch {
-              /* 解析失败，保持 loading */
+      imAgentStreamController?.abort();
+      imAgentStreamController = sessionApi.streamMessage(
+        currentSessionId.value,
+        agentText,
+        {
+          onToolCall: (id, tool, args) => {
+            const parsedArgs =
+              typeof args === "string" ? JSON.parse(args || "{}") : args || {};
+            if (tool === "generate_html_card") {
+              const cardTitle = parsedArgs.title || "知识卡片";
+              const blockId = `card_${id}`;
+              cardSlotMap.set(id, blockId);
+              upsertCanvasBlock({
+                id: blockId,
+                type: "knowledge_card",
+                title: cardTitle,
+                status: "generating",
+                data: { fileId: null },
+              });
             }
-          }
-          if (tool === "generate_interactive_viz") {
-            try {
-              const vizId = typeof result === "string" ? result.trim() : "";
-              if (vizId && !vizId.startsWith("Error")) {
-                upsertCanvasBlock({
-                  id: blockId,
-                  type: "viz_card",
-                  title: cardArgs.title || "交互可视化",
-                  status: "ready",
-                  data: { vizId },
-                });
-              }
-            } catch {
-              /* 解析失败 */
+            if (tool === "generate_interactive_viz") {
+              const cardTitle = parsedArgs.title || "交互可视化";
+              const blockId = `viz_${id}`;
+              cardSlotMap.set(id, blockId);
+              upsertCanvasBlock({
+                id: blockId,
+                type: "viz_card",
+                title: cardTitle,
+                status: "generating",
+                data: { vizId: null },
+              });
             }
-          }
-          if (tool === "create_quiz") {
-            try {
-              const data =
-                typeof result === "string" ? JSON.parse(result) : result;
-              if (data?.quiz_id) {
-                upsertCanvasBlock({
-                  id: blockId,
-                  type: "quiz_card",
-                  title: cardArgs.question
-                    ? cardArgs.question.slice(0, 20) + "…"
-                    : "练习题",
-                  status: "ready",
-                  data: { quizId: data.quiz_id },
-                });
-                // 加入答题批次，等待用户作答后自动反馈给 Agent
-                imPendingQuizBatch.value.set(data.quiz_id, {
-                  question: cardArgs.question || "练习题",
-                  options: cardArgs.options || [],
-                  answered: false,
-                  result: null,
-                });
-              }
-            } catch {
-              /* 解析失败 */
+            if (tool === "create_quiz") {
+              const cardTitle = parsedArgs.question
+                ? parsedArgs.question.slice(0, 20) + "…"
+                : "练习题";
+              const blockId = `quiz_${id}`;
+              cardSlotMap.set(id, blockId);
+              upsertCanvasBlock({
+                id: blockId,
+                type: "quiz_card",
+                title: cardTitle,
+                status: "generating",
+                data: { quizId: null },
+              });
             }
-          }
+            if (tool === "generate_micro_video") {
+              const cardTitle = parsedArgs.topic || "15秒微动画";
+              const blockId = `mv_${id}`;
+              cardSlotMap.set(id, blockId);
+              upsertCanvasBlock({
+                id: blockId,
+                type: "micro_video",
+                title: cardTitle,
+                status: "generating",
+                data: { lessonId: null },
+              });
+            }
+          },
+          onToolResult: (id, tool, args, result) => {
+            const blockId = cardSlotMap.get(id);
+            if (!blockId) return;
+            const cardArgs =
+              typeof args === "string" ? JSON.parse(args || "{}") : args || {};
+            if (tool === "generate_html_card") {
+              try {
+                const data =
+                  typeof result === "string" ? JSON.parse(result) : result;
+                if (data?.file_id) {
+                  upsertCanvasBlock({
+                    id: blockId,
+                    type: "knowledge_card",
+                    title: cardArgs.title || "知识卡片",
+                    status: "ready",
+                    data: { fileId: data.file_id },
+                  });
+                }
+              } catch {
+                /* 解析失败，保持 loading */
+              }
+            }
+            if (tool === "generate_interactive_viz") {
+              try {
+                const vizId = typeof result === "string" ? result.trim() : "";
+                if (vizId && !vizId.startsWith("Error")) {
+                  upsertCanvasBlock({
+                    id: blockId,
+                    type: "viz_card",
+                    title: cardArgs.title || "交互可视化",
+                    status: "ready",
+                    data: { vizId },
+                  });
+                }
+              } catch {
+                /* 解析失败 */
+              }
+            }
+            if (tool === "generate_micro_video") {
+              try {
+                const data =
+                  typeof result === "string" ? JSON.parse(result) : result;
+                if (data?.lesson_id) {
+                  upsertCanvasBlock({
+                    id: blockId,
+                    type: "micro_video",
+                    title: data.title || cardArgs.topic || "15秒微动画",
+                    status: "ready",
+                    data: { lessonId: data.lesson_id },
+                  });
+                } else {
+                  removeCanvasBlock(blockId);
+                }
+              } catch {
+                removeCanvasBlock(blockId);
+              }
+            }
+            if (tool === "create_quiz") {
+              try {
+                const data =
+                  typeof result === "string" ? JSON.parse(result) : result;
+                if (data?.quiz_id) {
+                  upsertCanvasBlock({
+                    id: blockId,
+                    type: "quiz_card",
+                    title: cardArgs.question
+                      ? cardArgs.question.slice(0, 20) + "…"
+                      : "练习题",
+                    status: "ready",
+                    data: { quizId: data.quiz_id },
+                  });
+                  // 加入答题批次，等待用户作答后自动反馈给 Agent
+                  imPendingQuizBatch.value.set(data.quiz_id, {
+                    question: cardArgs.question || "练习题",
+                    options: cardArgs.options || [],
+                    answered: false,
+                    result: null,
+                  });
+                }
+              } catch {
+                /* 解析失败 */
+              }
+            }
+          },
+          onTextReply: (t) => {
+            fullContent += t;
+            imAgentMessages.value[idx] = {
+              role: "assistant",
+              thinking: false,
+              content: fullContent,
+              html: renderMd(fullContent),
+              time: now(),
+            };
+            if (imAgentMsgRef.value)
+              imAgentMsgRef.value.scrollTop = imAgentMsgRef.value.scrollHeight;
+          },
+          onDone: () => {
+            imAgentMessages.value[idx] = {
+              role: "assistant",
+              thinking: false,
+              content: fullContent,
+              html: renderMd(fullContent),
+              time: now(),
+            };
+            imAgentGenerating.value = false;
+          },
+          onError: (err) => {
+            imAgentMessages.value[idx] = {
+              role: "assistant",
+              thinking: false,
+              content: `连接失败: ${err.message}`,
+              html: `连接失败: ${err.message}`,
+              time: now(),
+            };
+            imAgentGenerating.value = false;
+          },
         },
-        onTextReply: (t) => {
-          fullContent += t;
-          imAgentMessages.value[idx] = {
-            role: "assistant",
-            thinking: false,
-            content: fullContent,
-            html: renderMd(fullContent),
-            time: now(),
-          };
-          if (imAgentMsgRef.value)
-            imAgentMsgRef.value.scrollTop = imAgentMsgRef.value.scrollHeight;
-        },
-        onDone: () => {
-          imAgentMessages.value[idx] = {
-            role: "assistant",
-            thinking: false,
-            content: fullContent,
-            html: renderMd(fullContent),
-            time: now(),
-          };
-          imAgentGenerating.value = false;
-        },
-        onError: (err) => {
-          imAgentMessages.value[idx] = {
-            role: "assistant",
-            thinking: false,
-            content: `连接失败: ${err.message}`,
-            html: `连接失败: ${err.message}`,
-            time: now(),
-          };
-          imAgentGenerating.value = false;
-        },
-      });
+      );
     } else {
       const idx = imAgentMessages.value.length - 1;
       imAgentMessages.value[idx] = {
@@ -3485,7 +3933,7 @@ onBeforeRouteLeave((to, from, next) => {
 function resetToIdle(destination = null) {
   imGenerationAbortController?.abort();
   imGenerationAbortController = null;
-  if (currentSessionId.value && sessionStartTime) {
+  if (currentSessionId.value && sessionStartTime && !imReadonly.value) {
     const minutes = Math.max(
       1,
       Math.round((Date.now() - sessionStartTime) / 60000),
@@ -3495,10 +3943,9 @@ function resetToIdle(destination = null) {
   }
   currentSessionId.value = null;
   phase.value = "idle";
-  if (imCurrentAudio) {
-    imCurrentAudio.pause();
-    imCurrentAudio = null;
-  }
+  stopCurrentAudio();
+  imAgentStreamController?.abort();
+  imAgentStreamController = null;
   imGenerating.value = false;
   imCompleted.value = false;
   imProgress.value = 0;
@@ -3526,7 +3973,7 @@ function resetToIdle(destination = null) {
   workspaceStage.value = "";
   workspaceNextActions.value = [];
   currentBlockId.value = null;
-  imPdfDocMap.clear();
+  destroyAllPdfDocs();
   imAgentMessages.value = [];
   imAgentInput.value = "";
   topicInput.value = "";
@@ -3548,6 +3995,7 @@ async function restoreImmersive() {
     try {
       detail = await sessionApi.getById(sessionId);
       currentSessionId.value = detail.id;
+      imReadonly.value = Boolean(detail.readonly);
       sessionStartTime = Date.now();
       currentTopic.value =
         detail.topic || detail.title?.replace("[AI课程] ", "") || "历史课程";
@@ -3613,6 +4061,15 @@ async function restoreImmersive() {
               title: f.title || "练习题",
               status: "ready",
               data: { quizId: f.file_id },
+            });
+          }
+          if (f.file_type === "micro_video" && f.file_id) {
+            upsertCanvasBlock({
+              id: `mv_${f.file_id}`,
+              type: "micro_video",
+              title: f.title || "15秒微动画",
+              status: "ready",
+              data: { lessonId: f.file_id },
             });
           }
         }
@@ -3703,7 +4160,8 @@ async function restoreImmersive() {
         ].includes(detail.stage || workspaceState.stage));
     if (
       (hasPendingGeneration || imHasPendingGeneration.value) &&
-      !imBackgroundProcessing.value
+      !imBackgroundProcessing.value &&
+      !imReadonly.value
     ) {
       imResumePrompt.value = true;
     }
@@ -3722,17 +4180,32 @@ async function restoreImmersive() {
     nextTick(() => startImmersive());
   }
 }
-onMounted(restoreImmersive);
-
-function onWindowResize() {
-  const ch = imChapters.value[imCurrentChapterIndex.value];
-  if (ch?.pdf_doc_id) {
-    const pdfUrl = docRawUrl(ch.pdf_doc_id, {
-      revision: ch.pdf_revision || "",
+onMounted(() => {
+  restoreImmersive();
+  videoLearningApi
+    .getAccess()
+    .then((res) => {
+      imVideoLearningAllowed.value = Boolean(res?.allowed);
+    })
+    .catch(() => {
+      imVideoLearningAllowed.value = false;
     });
-    const doc = imPdfDocMap.get(pdfUrl);
-    if (doc) imRenderPage(doc, imCurrentPage.value);
-  }
+});
+
+let resizeDebounceTimer = null;
+function onWindowResize() {
+  if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer);
+  resizeDebounceTimer = setTimeout(() => {
+    resizeDebounceTimer = null;
+    const ch = imChapters.value[imCurrentChapterIndex.value];
+    if (ch?.pdf_doc_id) {
+      const pdfUrl = docRawUrl(ch.pdf_doc_id, {
+        revision: ch.pdf_revision || "",
+      });
+      const doc = imPdfDocMap.get(pdfUrl);
+      if (doc) imRenderPage(doc, imCurrentPage.value);
+    }
+  }, 120);
 }
 function handleBeforeUnload() {
   // Browser close cannot show our custom three-way dialog.  The backend treats
@@ -3747,8 +4220,19 @@ onUnmounted(() => {
   window.removeEventListener("resize", onWindowResize);
   window.removeEventListener("beforeunload", handleBeforeUnload);
   document.removeEventListener("mousedown", onDocClickForAskBubble);
+  if (resizeDebounceTimer) {
+    clearTimeout(resizeDebounceTimer);
+    resizeDebounceTimer = null;
+  }
+  if (activeResizeCleanup) activeResizeCleanup();
   imAskAbortController?.abort();
-  if (currentSessionId.value && sessionStartTime) {
+  imAgentStreamController?.abort();
+  imAgentStreamController = null;
+  imGenerationAbortController?.abort();
+  imGenerationAbortController = null;
+  stopCurrentAudio();
+  destroyAllPdfDocs();
+  if (currentSessionId.value && sessionStartTime && !imReadonly.value) {
     const minutes = Math.max(
       1,
       Math.round((Date.now() - sessionStartTime) / 60000),
@@ -4554,9 +5038,16 @@ onUnmounted(() => {
   overflow: hidden;
   padding: 16px;
 }
+.canvas-micro-video {
+  border-radius: 14px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
 .canvas-html-card .html-card-loading,
 .canvas-viz-card .html-card-loading,
-.canvas-quiz-card .html-card-loading {
+.canvas-quiz-card .html-card-loading,
+.canvas-micro-video .html-card-loading {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -5030,6 +5521,33 @@ onUnmounted(() => {
   color: var(--text-primary, #e5e7ff);
   flex-shrink: 0;
 }
+.im-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.im-toolbar-micro-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-active, rgba(99, 102, 241, 0.45));
+  background: var(--brand-dim, rgba(99, 102, 241, 0.14));
+  color: var(--brand-light, var(--brand, #4f46e5));
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.im-toolbar-micro-btn:hover:not(:disabled) {
+  background: var(--brand, #4f46e5);
+  color: #ffffff;
+  border-color: var(--brand, #4f46e5);
+}
+.im-toolbar-micro-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .im-toolbar-resume-btn {
   margin-left: auto;
   padding: 7px 13px;
@@ -5143,27 +5661,30 @@ onUnmounted(() => {
 }
 .im-stage-indicators {
   display: flex;
-  gap: 16px;
-  margin-top: 6px;
+  gap: 18px;
+  margin-top: 8px;
   justify-content: center;
 }
 .im-stage-item {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--text-dim);
-  opacity: 0.4;
-  transition: all 0.3s;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  opacity: 0.62;
+  transition: all 0.25s;
 }
 .im-stage-item.active {
   opacity: 1;
   color: var(--brand-light);
-  transform: scale(1.05);
+  background: var(--brand-dim);
+  transform: scale(1.03);
 }
 .im-stage-item.done {
-  opacity: 0.65;
-  color: var(--text-muted);
+  opacity: 0.92;
+  color: var(--text-primary);
 }
 .im-stage-icon {
   font-size: 14px;
@@ -5398,10 +5919,11 @@ onUnmounted(() => {
   padding: 12px 20px;
   flex-shrink: 0;
 }
-/* 知识卡片、quiz卡片、viz卡片在全屏页模式下隐藏头部（内容本身已有标题） */
+/* 知识卡片、quiz卡片、viz卡片、微动画卡片在全屏页模式下隐藏头部（内容本身已有标题） */
 .learning-canvas.is-card-page .cb-knowledge_card .cb-head,
 .learning-canvas.is-card-page .cb-quiz_card .cb-head,
-.learning-canvas.is-card-page .cb-viz_card .cb-head {
+.learning-canvas.is-card-page .cb-viz_card .cb-head,
+.learning-canvas.is-card-page .cb-micro_video .cb-head {
   display: none;
 }
 .learning-canvas.is-card-page .canvas-html-card {
@@ -5426,6 +5948,14 @@ onUnmounted(() => {
   border-radius: 0;
   border: none;
   padding: 24px;
+  overflow-y: auto;
+}
+.learning-canvas.is-card-page .canvas-micro-video {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
   overflow-y: auto;
 }
 .gen-pulse {
@@ -5528,7 +6058,7 @@ onUnmounted(() => {
   padding: 4px 0;
   font-size: 11px;
   line-height: 1.5;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--border);
 }
 .im-reasoning-item:last-child {
   border-bottom: none;

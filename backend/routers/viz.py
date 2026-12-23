@@ -120,7 +120,7 @@ async def generate_viz(
 
 
 @router.get("/{viz_id}/meta", response_model=VizMeta)
-async def get_viz_meta(
+def get_viz_meta(
     viz_id: UuidPath,
     user_id: str = Depends(get_current_user),
 ):
@@ -169,7 +169,7 @@ async def get_viz_meta(
 
 
 @router.get("", response_model=list[VizMeta])
-async def list_viz(
+def list_viz(
     limit: int = 20,
     user_id: str = Depends(get_current_user),
 ):

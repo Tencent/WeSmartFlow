@@ -35,6 +35,11 @@ def decode_access_token(token: str) -> str:
         payload = decode_token(
             token, audience=USER_TOKEN_AUDIENCE, master_secret=JWT_SECRET
         )
+        if payload.get("scope"):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="受限访问凭证不可用于接口认证",
+            )
         user_id = payload.get("sub")
         if not isinstance(user_id, str) or not user_id:
             raise HTTPException(

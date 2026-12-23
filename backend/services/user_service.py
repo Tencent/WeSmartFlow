@@ -100,13 +100,41 @@ class UserService:
                 )
 
         if about is not None:
+            bg_val = (getattr(about, "background", "") or "").strip()
             sync_text_fact(
                 category="basic",
                 key="self_reported_background",
-                value=getattr(about, "background", ""),
+                value=bg_val,
                 confidence=1.0,
-                importance=0.8,
+                importance=0.95,
             )
+            # 用户明确填写学习背景时，自动归档旧的 AI 推断学段/学历事实，避免「初中阶段」等历史推断继续污染画像
+            if bg_val:
+                conflict_keys = {
+                    "grade",
+                    "education",
+                    "education_level",
+                    "school_stage",
+                    "academic_level",
+                    "background",
+                    "degree",
+                    "identity",
+                    "occupation",
+                    "major",
+                }
+                for row in fact_repo.list_active(user_id):
+                    if (
+                        row.get("category") == "basic"
+                        and row.get("source_ref") != "user_about"
+                        and row.get("key") in conflict_keys
+                    ):
+                        fact_repo.archive_fact(
+                            user_id,
+                            "basic",
+                            row["key"],
+                            source_ref="user_about",
+                            reason="superseded_by_user_about",
+                        )
             sync_text_fact(
                 category="goal",
                 key="self_reported_goals",
@@ -165,18 +193,60 @@ class UserService:
 
         overview_repo = ProfileOverviewRepository()
         overview = overview_repo.refresh_source_snapshot(user_id)
-        if explicit_interests is not None:
+        about_bg = (
+            (getattr(about, "background", "") or "").strip()
+            if about is not None
+            else ""
+        )
+        about_style = (
+            (getattr(about, "style", "") or "").strip() if about is not None else ""
+        )
+        if explicit_interests is not None or about_bg or about_style:
+            from services.mastery_state import looks_like_stale_unassessed_warning
+
+            cur = overview or {}
+            src_k = (cur.get("source_snapshot") or {}).get("knowledge") or {}
+            has_verified_weak = int(src_k.get("verified_weak_nodes", 0) or 0) > 0
+            # 用户更新「学习背景」时，立即覆写已编译的 learning_level 并清掉可能残留旧学段的 overall_judgement，
+            # 同时清掉旧版把「未测验节点」误判成「全部薄弱」的陈旧 knowledge_scope / weakness_summary
+            new_learning_level = about_bg or cur.get("learning_level", "")
+            new_overall = "" if about_bg else cur.get("overall_judgement", "")
+            new_dialogue_pref = about_style or cur.get("dialogue_preference", "")
+            cur_scope = cur.get("knowledge_scope", "")
+            cur_weak = cur.get("weakness_summary", "")
+            new_scope = (
+                ""
+                if (
+                    about_bg
+                    and not has_verified_weak
+                    and looks_like_stale_unassessed_warning(cur_scope)
+                )
+                else cur_scope
+            )
+            new_weak = (
+                ""
+                if (
+                    about_bg
+                    and not has_verified_weak
+                    and looks_like_stale_unassessed_warning(cur_weak)
+                )
+                else cur_weak
+            )
             overview_repo.upsert(
                 user_id,
-                overall_judgement=(overview or {}).get("overall_judgement", ""),
-                interests=explicit_interests,
-                learning_level=(overview or {}).get("learning_level", ""),
-                knowledge_scope=(overview or {}).get("knowledge_scope", ""),
-                dialogue_preference=(overview or {}).get("dialogue_preference", ""),
-                learning_behavior=(overview or {}).get("learning_behavior", ""),
-                weakness_summary=(overview or {}).get("weakness_summary", ""),
-                strategy_summary=(overview or {}).get("strategy_summary", ""),
-                source_snapshot=(overview or {}).get("source_snapshot", {}),
+                overall_judgement=new_overall,
+                interests=(
+                    explicit_interests
+                    if explicit_interests is not None
+                    else cur.get("interests", [])
+                ),
+                learning_level=new_learning_level,
+                knowledge_scope=new_scope,
+                dialogue_preference=new_dialogue_pref,
+                learning_behavior=cur.get("learning_behavior", ""),
+                weakness_summary=new_weak,
+                strategy_summary=cur.get("strategy_summary", ""),
+                source_snapshot=cur.get("source_snapshot", {}),
                 facts_snapshot=overview_repo.build_facts_snapshot(user_id),
             )
         logger.info("已同步用户自填信息到统一画像")

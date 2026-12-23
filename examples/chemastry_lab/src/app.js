@@ -669,7 +669,7 @@ export function createLab({ root, platformHref = "" }) {
     root.innerHTML = `
     <div class="top">
       <div class="brand">化学<em>实验室</em></div>
-      ${platformHref ? `<a class="back" href="${platformHref}">← 返回探索</a>` : ""}
+      ${platformHref ? `<a class="back" href="${platformHref}">← 返回互动世界</a>` : ""}
       <div class="sp"></div>
       <div class="pill">已发现 <b>${progress.discoveries.filter((item) => item.reacts).length}</b> 个反应</div>
       ${thinkPillHtml()}

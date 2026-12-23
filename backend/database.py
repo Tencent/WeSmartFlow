@@ -10,9 +10,12 @@ SQLite 数据库初始化与连接管理
 - 旧数据库迁移请运行 migrate_db.py
 """
 
+import os
 import sqlite3
 import logging
+import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Generator
 
 import bcrypt
@@ -61,6 +64,21 @@ CREATE TABLE IF NOT EXISTS documents (
     processed_at                TEXT,
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
+CREATE INDEX IF NOT EXISTS idx_documents_user_created
+    ON documents(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_documents_user_type_status
+    ON documents(user_id, file_type, status);
+CREATE INDEX IF NOT EXISTS idx_documents_session
+    ON documents(generated_from_session_id);
+
+CREATE TABLE IF NOT EXISTS document_hash (
+    user_id      TEXT,
+    content_hash TEXT,
+    doc_id       TEXT,
+    created_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_document_hash_user_hash
+    ON document_hash(user_id, content_hash);
 
 -- 知识节点表
 CREATE TABLE IF NOT EXISTS nodes (
@@ -82,6 +100,10 @@ CREATE TABLE IF NOT EXISTS nodes (
     updated_at      TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
+CREATE INDEX IF NOT EXISTS idx_nodes_user_due
+    ON nodes(user_id, due_date);
+CREATE INDEX IF NOT EXISTS idx_nodes_user_created
+    ON nodes(user_id, created_at);
 
 -- 会话表
 CREATE TABLE IF NOT EXISTS sessions (
@@ -98,6 +120,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     ended_at            TEXT,
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
+CREATE INDEX IF NOT EXISTS idx_sessions_user_created
+    ON sessions(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_sessions_user_status
+    ON sessions(user_id, status);
 
 -- ====================================================================
 -- 题目本体 与 作答记录 分离
@@ -118,6 +144,7 @@ CREATE TABLE IF NOT EXISTS question_bank (
     options         TEXT,
     correct_answer  TEXT NOT NULL,
     explanation     TEXT NOT NULL DEFAULT '',
+    hint            TEXT NOT NULL DEFAULT '',
     difficulty      TEXT NOT NULL DEFAULT 'medium',   -- easy / medium / hard
     use_count       INTEGER NOT NULL DEFAULT 0,
     last_used_at    TEXT,
@@ -139,6 +166,7 @@ CREATE TABLE IF NOT EXISTS quizzes (
     user_answer     TEXT,
     is_correct      INTEGER,
     score           REAL,
+    comment         TEXT NOT NULL DEFAULT '',
     answered_at     TEXT,
     created_at      TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id),
@@ -224,7 +252,9 @@ CREATE TABLE IF NOT EXISTS usage_events (
     credits           INTEGER NOT NULL DEFAULT 0,
     -- 系统内部任务（用户未主动触发）不计入用户额度，但仍记账以保持成本可观测
     is_system         INTEGER NOT NULL DEFAULT 0,
-    created_at        TEXT NOT NULL
+    created_at        TEXT NOT NULL,
+    session_id        TEXT,                       -- 归属会话（聊天/课程/出题），历史记录为空
+    session_inferred  INTEGER NOT NULL DEFAULT 0  -- 归属由时间线索推断（历史回填）
 );
 CREATE INDEX IF NOT EXISTS idx_usage_events_user_period
     ON usage_events(user_id, period);
@@ -232,6 +262,8 @@ CREATE INDEX IF NOT EXISTS idx_usage_events_scene
     ON usage_events(period, scene);
 CREATE INDEX IF NOT EXISTS idx_usage_events_created
     ON usage_events(created_at);
+CREATE INDEX IF NOT EXISTS idx_usage_events_user_session
+    ON usage_events(user_id, session_id);
 
 CREATE TABLE IF NOT EXISTS usage_details (
     event_id TEXT PRIMARY KEY,
@@ -366,12 +398,57 @@ CREATE TABLE IF NOT EXISTS graph_view_profiles (
 # --------------------------------------------------------------------------
 
 
+_WAL_LOCK = threading.Lock()
+_WAL_INITIALIZED_PATHS: set[str] = set()
+
+_SETTINGS_CACHE_LOCK = threading.RLock()
+# key: (db_path_str, user_id) -> (db_signature, settings_dict)
+_SETTINGS_CACHE: dict[
+    tuple[str, str], tuple[tuple[int, int, int, int], dict[str, str]]
+] = {}
+
+
+def _db_file_signature(db_path: str) -> tuple[int, int, int, int] | None:
+    """Return a fast filesystem signature of (db, db-wal) to detect out-of-band SQL writes."""
+    if not db_path or db_path == ":memory:":
+        return None
+    try:
+        st_db = os.stat(db_path)
+        db_sig = (st_db.st_mtime_ns, st_db.st_size)
+    except OSError:
+        return None
+    try:
+        st_wal = os.stat(f"{db_path}-wal")
+        wal_sig = (st_wal.st_mtime_ns, st_wal.st_size)
+    except OSError:
+        wal_sig = (0, 0)
+    return (db_sig[0], db_sig[1], wal_sig[0], wal_sig[1])
+
+
+def invalidate_settings_cache(user_id: str | None = None) -> None:
+    """Invalidate cached settings for one user or all users on current DB_PATH."""
+    db_key = str(DB_PATH)
+    with _SETTINGS_CACHE_LOCK:
+        if user_id is None:
+            for k in [k for k in _SETTINGS_CACHE if k[0] == db_key]:
+                _SETTINGS_CACHE.pop(k, None)
+        else:
+            _SETTINGS_CACHE.pop((db_key, user_id), None)
+
+
 def _make_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(DB_PATH), timeout=30, check_same_thread=False)
+    db_path = str(DB_PATH)
+    conn = sqlite3.connect(db_path, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    if db_path != ":memory:" and db_path not in _WAL_INITIALIZED_PATHS:
+        with _WAL_LOCK:
+            if db_path not in _WAL_INITIALIZED_PATHS:
+                conn.execute("PRAGMA journal_mode=WAL")
+                _WAL_INITIALIZED_PATHS.add(db_path)
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA cache_size=-32000")
     return conn
 
 
@@ -407,6 +484,32 @@ def _ensure_default_user(conn: sqlite3.Connection) -> None:
         logger.warning("已清除 default 用户的公开默认口令")
 
 
+def _backfill_usage_sessions_once(conn: sqlite3.Connection) -> None:
+    """旧库首次升级时，为历史用量推断会话归属（之后不再自动执行）。
+
+    以 ``session_inferred`` 列刚被创建为触发条件；推断结果带标记，界面会注明
+    “根据时间推断”。任何失败只记日志，不影响启动，也可手动重跑
+    ``python services/usage_session_backfill.py``。
+    """
+    try:
+        from config import DATA_DIR, SESSIONS_DIR
+        from services.usage_session_backfill import backfill_usage_sessions
+
+        stats = backfill_usage_sessions(
+            conn,
+            sessions_dir=SESSIONS_DIR,
+            images_dir=DATA_DIR / "assets" / "images",
+        )
+        if stats["events"]:
+            logger.info(
+                "历史用量会话归属回填：%d 条记录，%.2f 元",
+                stats["events"],
+                stats["credits"] / 1_000_000,
+            )
+    except Exception:  # pylint: disable=broad-except
+        logger.warning("历史用量会话归属回填失败，已跳过", exc_info=True)
+
+
 def init_db() -> None:
     """
     建表（幂等），应用启动时调用一次。
@@ -414,12 +517,18 @@ def init_db() -> None:
     注意：此函数假设数据库结构已是最新版本。
     如果是从旧版本升级，请先运行 migrate_db.py 完成迁移。
     """
-    with _make_connection() as conn:
+    with get_db() as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(_CREATE_TABLES_SQL)
         conn.executescript(_LEARNING_MAP_SCHEMA)
         from migrate_credits import ensure_detail_columns
 
+        had_inferred_column = "session_inferred" in {
+            r[1] for r in conn.execute("PRAGMA table_info(usage_events)")
+        }
         ensure_detail_columns(conn)
+        if not had_inferred_column:
+            _backfill_usage_sessions_once(conn)
         from services.credit_wallet import (
             SCHEMA,
             ensure_credit_card_columns,
@@ -428,11 +537,41 @@ def init_db() -> None:
 
         conn.executescript(SCHEMA)
         ensure_credit_card_columns(conn)
+        from services.daily_courses.repo import ensure_schema
+
+        ensure_schema(conn)
+        from services.video_learning.repo import (
+            ensure_schema as ensure_video_learning_schema,
+        )
+
+        ensure_video_learning_schema(conn)
+
+        # 刷题系统增量列迁移（旧库无缝升级）
+        qb_cols = {r[1] for r in conn.execute("PRAGMA table_info(question_bank)")}
+        if "hint" not in qb_cols:
+            conn.execute(
+                "ALTER TABLE question_bank ADD COLUMN hint TEXT NOT NULL DEFAULT ''"
+            )
+        qz_cols = {r[1] for r in conn.execute("PRAGMA table_info(quizzes)")}
+        if "comment" not in qz_cols:
+            conn.execute(
+                "ALTER TABLE quizzes ADD COLUMN comment TEXT NOT NULL DEFAULT ''"
+            )
 
         # 确保默认用户存在（外键约束需要），且不带可用口令
         _ensure_default_user(conn)
+        # 系统保留用户：每日课程等平台统一生成的内容归属于它（外键约束需要）。
+        # 无邮箱、无密码，无法登录；各用户列表已排除该 ID。
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO users (id, name, password_hash, avatar_url, preferences, created_at)
+            VALUES ('__system__', 'System', '', NULL, '{}', datetime('now'))
+            """
+        )
         initialize_existing(conn)
-        conn.commit()
+    with _WAL_LOCK:
+        _WAL_INITIALIZED_PATHS.add(str(DB_PATH))
+    invalidate_settings_cache()
     logger.info("数据库初始化完成：%s", DB_PATH)
     _init_settings_for_user("default")
 
@@ -471,12 +610,16 @@ _SETTINGS_SCHEMA: list[tuple[str, str, str, str]] = [
     ("img_api_key", "IMG_API_KEY", "图像生成 API Key（OpenAI 兼容）", ""),
     ("img_base_url", "IMG_BASE_URL", "图像生成 Base URL（OpenAI 兼容）", ""),
     ("img_model", "IMG_MODEL", "图像生成模型名称（OpenAI 兼容）", ""),
+    ("tts_api_key", "TTS_API_KEY", "语音合成 API Key（DashScope 或 OpenAI 兼容）", ""),
+    ("tts_base_url", "TTS_BASE_URL", "语音合成 Base URL（OpenAI 兼容，可选）", ""),
+    ("tts_model", "TTS_MODEL", "语音合成模型名称（OpenAI 兼容，可选）", ""),
+    ("tts_voice", "TTS_VOICE", "语音合成默认音色（OpenAI 兼容，可选）", ""),
 ]
 
 
 def _init_settings_for_user(user_id: str) -> None:
     """为指定用户初始化 settings 表。"""
-    with _make_connection() as conn:
+    with get_db() as conn:
         for key, _env_var, description, _default in _SETTINGS_SCHEMA:
             conn.execute(
                 """
@@ -485,7 +628,7 @@ def _init_settings_for_user(user_id: str) -> None:
                 """,
                 (user_id, key, description),
             )
-        conn.commit()
+    invalidate_settings_cache(user_id)
     logger.info(
         "用户 %s 的 settings 初始化完成（初始值为空，使用平台公共 Key）", user_id
     )
@@ -496,27 +639,62 @@ def ensure_user_settings(user_id: str) -> None:
     _init_settings_for_user(user_id)
 
 
-def get_all_settings(user_id: str) -> dict[str, str]:
-    """读取指定用户的所有配置项，返回 {key: value} 字典。"""
-    with _make_connection() as conn:
+def _load_user_settings_cached(user_id: str) -> dict[str, str]:
+    """Read all settings for user_id with file-signature-validated in-memory cache."""
+    db_key = str(DB_PATH)
+    sig = _db_file_signature(db_key)
+    if sig is not None:
+        with _SETTINGS_CACHE_LOCK:
+            cached = _SETTINGS_CACHE.get((db_key, user_id))
+            if cached is not None and cached[0] == sig:
+                return cached[1]
+    with get_db() as conn:
         rows = conn.execute(
             "SELECT key, value FROM settings WHERE user_id=?", (user_id,)
         ).fetchall()
-    return {row["key"]: row["value"] for row in rows}
+    result = {row["key"]: row["value"] for row in rows}
+    if sig is not None:
+        sig_after = _db_file_signature(db_key)
+        if sig_after is not None:
+            with _SETTINGS_CACHE_LOCK:
+                _SETTINGS_CACHE[(db_key, user_id)] = (sig_after, result)
+    return result
+
+
+def get_all_settings(user_id: str) -> dict[str, str]:
+    """读取指定用户的所有配置项，返回 {key: value} 字典。"""
+    return dict(_load_user_settings_cached(user_id))
+
+
+# 设置页“测试连接”用：在当前执行流内临时以候选值替代已保存的配置，
+# 让测试走与真实调用完全相同的工厂链路（get_llm / get_search_client …），
+# 测试通过后才落库。ContextVar 只影响本次请求，不会串到其他请求。
+_setting_overrides: ContextVar[dict | None] = ContextVar(
+    "setting_overrides", default=None
+)
+
+
+@contextmanager
+def override_settings(user_id: str, values: dict[str, str]):
+    """在 with 块内让 ``get_setting(user_id, k)`` 返回 ``values[k]``。"""
+    token = _setting_overrides.set({(user_id, k): v for k, v in values.items()})
+    try:
+        yield
+    finally:
+        _setting_overrides.reset(token)
 
 
 def get_setting(user_id: str, key: str) -> str | None:
     """读取指定用户的单个配置项，不存在返回 None。"""
-    with _make_connection() as conn:
-        row = conn.execute(
-            "SELECT value FROM settings WHERE user_id=? AND key=?", (user_id, key)
-        ).fetchone()
-    return row["value"] if row else None
+    overrides = _setting_overrides.get()
+    if overrides and (user_id, key) in overrides:
+        return overrides[(user_id, key)]
+    return _load_user_settings_cached(user_id).get(key)
 
 
 def set_setting(user_id: str, key: str, value: str) -> None:
     """写入指定用户的单个配置项（upsert）。"""
-    with _make_connection() as conn:
+    with get_db() as conn:
         conn.execute(
             """
             INSERT INTO settings (user_id, key, value, description, updated_at)
@@ -525,12 +703,12 @@ def set_setting(user_id: str, key: str, value: str) -> None:
             """,
             (user_id, key, value, user_id, key),
         )
-        conn.commit()
+    invalidate_settings_cache(user_id)
 
 
 def set_settings_batch(user_id: str, data: dict[str, str]) -> None:
     """批量写入指定用户的配置项（upsert）。"""
-    with _make_connection() as conn:
+    with get_db() as conn:
         for key, value in data.items():
             conn.execute(
                 """
@@ -540,7 +718,7 @@ def set_settings_batch(user_id: str, data: dict[str, str]) -> None:
                 """,
                 (user_id, key, value, user_id, key),
             )
-        conn.commit()
+    invalidate_settings_cache(user_id)
 
 
 # --------------------------------------------------------------------------

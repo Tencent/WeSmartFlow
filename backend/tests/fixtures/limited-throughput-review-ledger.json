@@ -1,0 +1,1693 @@
+{
+  "source": "daily course 76ee538e376e4c019e00a5f7f4fefee0, agent/visual/visual-session.json",
+  "incident": "2026-11-18 10:53-12:16: 1436 model calls, 41.1M tokens, 33 shot reviews, 0 pass, 8 of 9 shots handed to admin, no film exported",
+  "state": {
+    "status": "film_ready_for_human_review",
+    "budget": {
+      "steps": 1242,
+      "tool_calls": 1232,
+      "tokens": 41127173,
+      "credits": 63331114
+    },
+    "budget_limits": {
+      "max_steps": null,
+      "max_tool_calls": null,
+      "max_tokens": null,
+      "max_credits": null,
+      "deadline": null
+    },
+    "review_ledger": {
+      "s1": [
+        {
+          "round": 1,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "条带直接在显存条右半出现并向右增长，没有从左侧进入的可见过程。源码 L68–79 将条带起点固定在 KV 区域内并绘制向右增长的矩形；应改为从左侧移动进入。",
+            "画面读数为50%，三条带也未使 KV cache 区域呈现约三分之二填满。源码 L34 的占用计算在该关键帧得到约50%；应使关键帧的占用示意和读数都符合约三分之二。",
+            "14s 画面中的红色阻挡线是竖线，且红色请求条带从线的右侧开始，未清楚表现为被挡在边缘。源码 L106–117 绘制竖线，L88–103 将第四条带画在线右侧；应改成合同要求的横向阻挡线，并让请求条带停在进入前。"
+          ]
+        },
+        {
+          "round": 2,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "金色第三条带仍在显存条左侧附近，未落入右半 KV cache 区域；帧中蓝、绿条带已在右半。源码 L81–88 的移动过程在 7.5s 尚未使三条都落入目标区域。",
+            "读数显示 50%，不是约三分之二；源码 L45 的计算在该帧得到约 50%。应调整进入进度或关键帧占用示意，使该时段关键帧显示约三分之二。"
+          ]
+        },
+        {
+          "round": 3,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "动作帧中蓝色请求条带明显落在深色“模型权重”分区内，而非 KV cache 分区。对应源码 L87、L92；按画布坐标约为 x193–300、y230–264，位于模型权重区域约 x120–378。请改为绕开权重分区进入 KV cache，避免表现为请求占用了权重区域。",
+            "字幕与画面把限流概括为显存硬约束，并称并发上限不是软件排队，却没有交代这属于特定硬件、模型或准入实现的情境。事实卡 f5 的 claim 原文是“KV cache 是 GPU 显存里的主要占用：32 个并发的 16K-token 序列在 Llama 3 8B 上需要约 18GB KV cache，在 24GB 显存的 L4 上要为模型权重留出余量。”limi",
+            "观众会相信：观众会相信限流守的是显存；每条请求占用 KV cache，显存空间满时新请求就进不来，而且并发上限是显存容量而非软件排队。——事实卡 f5 的 claim 原文是“KV cache 是 GPU 显存里的主要占用：32 个并发的 16K-token 序列在 Llama 3 8B 上需要约 18GB KV cache，在 24GB 显存的 L4 上要"
+          ]
+        },
+        {
+          "round": 4,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "蓝色请求条带明显画在深色“模型权重”分区内，约位于画布 x193–300、y230–264，而权重区约为 x120–378。源码 L88–93 画出这段移动路径；应让请求条带绕开权重分区进入 KV cache。",
+            "观众会相信：观众会相信限流守的是显存；每条请求都会占用 KV cache，显存满时新请求进不来，而且并发上限由显存容量决定，不是软件排队。——字幕和画面将显存硬约束表述成普遍的限流规律，没有交代适用条件。事实卡 f5 的 claim 原文是“KV cache 是 GPU 显存里的主要占用：32 个并发的 16K-token 序列在 Llama 3 8B 上需",
+            "右侧 KV cache 区域仍有大块浅色空白，仅见三条分散的窄色带，未呈现约三分之二被填满；67%读数与区域填充示意不相符。"
+          ]
+        },
+        {
+          "round": 5,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "动作帧中蓝色色带伸入深色“模型权重”分区，约在显存条左侧范围 x≈120–378、下部 y≈420–460，形成请求占用权重区的示意。对应移动与绘制在源码 L90–97。应调整路径，使色带进入 KV cache 区域时不穿过模型权重分区。",
+            "KV cache 右半仍有大片浅色空白，主要填充约在下方不到三分之二的位置，仅另有三条窄色带；画面不足以呈现约三分之二被填满。对应填充绘制在源码 L68–78。",
+            "观众会相信：观众会相信限流是在守护显存、每条请求都会占用 KV cache，并且显存满时新请求就进不来；画面也容易让人相信显存是限流的普遍硬约束。——字幕和标题没有说明适用条件。事实卡 f5 的 claim 原文是“KV cache 是 GPU 显存里的主要占用：32 个并发的 16K-token 序列在 Llama 3 8B 上需要约 18GB KV ca"
+          ]
+        },
+        {
+          "round": 6,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "动作帧中蓝色请求条带横跨深色“模型权重”分区边界，视觉上表示请求经过或占用了权重区。移动路径见 L92–99；应调整起点或路径，避免条带穿过左侧深色分区。",
+            "红色横线位于显存条上方，红色请求条带则出现在显存条右侧，没有清楚形成请求到达入口并被挡住的关系。对应绘制见 L108–123、L126–139；图中条带位于显存条右边缘外侧。",
+            "观众会相信：观众会相信限流是在守护显存，每条请求都会占用 KV cache，并且显存满时新请求就进不来；画面还容易让人把显存容量理解为限流普遍且唯一的硬约束。——画面标题和字幕未交代适用条件。事实卡 f5 的 claim 原文是“KV cache 是 GPU 显存里的主要占用：32 个并发的 16K-token 序列在 Llama 3 8B 上需要约 18G"
+          ]
+        }
+      ],
+      "s4": [
+        {
+          "round": 1,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "令牌圆点底部约在 y=452，而桶底线在 y=470，存在约 18 px 的可见间隔，圆点呈悬空状态。涉及令牌绘制 L73–83、桶轮廓 L95–107；应让底排令牌落在桶底上。",
+            "观众会相信：观众会相信限流不是按每秒请求数计算，而是使用令牌桶；桶以固定速率补充令牌、容量有限，请求按 token 数消耗令牌，填充速率和桶容量是两个独立参数。——字幕“限流不是每秒 N 个请求，而是一个令牌桶”容易让观众相信限流一般都不是按请求数计、且都采用令牌桶；这是过度概括。事实卡 f6 的 claim 原文是“令牌桶规格 TB(r, Bmax) 包含",
+            "桶内已满，但桶外看不到清楚可辨的溢出令牌；应在桶口外明确画出多余令牌溢出。涉及溢出令牌的绘制为 L87–92。"
+          ]
+        },
+        {
+          "round": 2,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "画面中的“限流不是每秒 N 个请求”（L226，右侧说明文字）作了超出适用范围的普遍断言。事实卡 f6 的 claim 原文是“令牌桶规格 TB(r, Bmax) 包含填充速率 r（每秒令牌数）与桶容量 Bmax；桶以速率 r 填充、上限 Bmax，发送一个大小为 S 的包需桶内至少 S 个令牌，否则该包不合规。” limitations 原文是“这是网络流",
+            "观众会相信：观众会相信令牌桶以固定速率补充令牌、桶容量有限；请求按 token 数消耗令牌；填充速率和桶容量是两个独立参数。画面中的“限流不是每秒 N 个请求”还可能让观众相信限流普遍不是按请求数计算，或普遍都采用令牌桶。——事实卡 f6 的 claim 原文是“令牌桶规格 TB(r, Bmax) 包含填充速率 r（每秒令牌数）与桶容量 Bmax；桶以速率 ",
+            "请求条带尚未到达桶边，桶右壁与条带之间仍有可见空隙；箭头末端约在(726,223)，桶右壁同高度约在x=707。请将条带或箭头延伸到桶轮廓。对应源码 L153–170。"
+          ]
+        },
+        {
+          "round": 3,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "概念没画出来：字幕说的那件事（变化、关系、机制）在画面上看不到，只有标签、小胶囊、平行线或几个图标在“代表”它。 看到的：2.5s 到 7s，桶内令牌虽逐帧增多，但没有圆点沿滴入路径移动；L139 的箭头只画在 x425–435、y157–220，桶内令牌由 L82 直接显现。7s 的溢出令牌由 L91 画在 x739–783、y150–172，停在桶口右侧",
+            "软质量平均 3.64/5（及格线 3.5）。最需要提升的维度：动作与节奏 2/5：出场有先后、过渡平滑，节奏与字幕同步，没有突兀的跳变（看动作过程图）（看到的：过程帧能看到桶内数量增加、溢出点出现和请求条带到达；但滴入令牌没有沿路径运动，取令牌和旋钮控制也缺少对应的动态演示。）",
+            "修改意见：让滴入的圆点沿箭头路径逐颗下落，并让桶满后的圆点从桶口溢出后继续移动，使固定滴入和溢出都能直接看见。 / 让请求条带与桶内令牌之间出现连续的取出动作，令被取走的令牌实际移向条带，而不只改变桶内数量。 / 让两个旋钮分别带动滴入速度和桶的容量边界发生可见变化，并减少右侧重复解释这些关系的读数。"
+          ]
+        },
+        {
+          "round": 4,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "主物体是空的：最大的元素是一个框、盒子或容器，里面几乎没有内容。 看到的：t=15s 最明显：L89–115 的桶身约在 x128–732、y148–472，内部只有 L75 的少量令牌集中在底部约 x367–493、y416–462；大部分桶内空着，读起来像一个几乎空的容器。",
+            "修改意见：让桶内令牌的堆积更充分地占据桶身，并让满桶状态在 Bmax 标记处一眼可辨，使最后一帧的大主体不再显空。 / 把满桶后的多余令牌设计成从桶口连续溢出的明显动作，同时让桶内令牌保持满量，强化 5–9 秒的状态变化。 / 在最后一帧用桶内滴入变化和桶口高度变化分别展示两个旋钮的控制结果；删去右侧重复公式，让旋钮与对应效果成为焦点。"
+          ]
+        },
+        {
+          "round": 5,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "7 秒画面中 Bmax 刻度位于约 y=405（L107–115），令牌圆点最高处约 y=414；但桶外红色溢出圆点位于约 y=150–225（L143–155），靠近桶口，桶内上部仍明显空着。画面把低处的令牌状态呈现为满额，却显示令牌从远高于该满额位置的桶口溢出。应使溢出位置与 Bmax 所示的满额高度一致，或调整满额标记和桶内令牌分布，使画面中的满桶状态",
+            "实时读数写“桶内令牌数 4.6 令牌”，但桶内只看见四个深色圆点；另一个蓝色圆点仍在桶内上方的下落路径上，并未落入底部令牌堆。按画面呈现的离散令牌数，4.6 与可见的桶内令牌不对应。涉及读数 L262（画面右侧约 x=419–480、y=132–145，按原画布坐标）及计数显示 L60、L73–75；应让读数与实际画出的桶内令牌一致，或清楚表现小数部分的令牌"
+          ]
+        },
+        {
+          "round": 6,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "7秒帧中虽有桶外红色溢出圆点，但桶内令牌仍聚集在下部，未到达 Bmax 刻度。桶内圆点约在 y=399–462（L68–75），刻度约在 y=300（L106–115）；应调整令牌堆高度或刻度位置，使满桶状态与 Bmax 对齐后再显示溢出。",
+            "画面把令牌尚低于 Bmax 刻度的状态画成已经满桶并溢出：刻度约 y=300（L106–115），令牌堆约 y=399–462（L68–75），红色溢出圆点在桶口附近约 y=150–202（L143–155）。这让桶的容量状态与溢出位置不自洽；应统一满额高度和溢出开始位置。",
+            "读数显示4.2令牌（L262），但桶底只有四个深色圆点（L73–75）；蓝色下落圆点仍在路径中，约 y=289–311，另一个在桶口上方约 y=131–153（L138）。画面未表现读数小数部分如何对应桶内状态。应让读数与桶内可见令牌表示一致，或清楚画出部分令牌的含义。"
+          ]
+        }
+      ],
+      "s3": [
+        {
+          "round": 1,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "软质量平均 3.61/5（及格线 3.5）。最需要提升的维度：动作与节奏 2/5：出场有先后、过渡平滑，节奏与字幕同步，没有突兀的跳变（看动作过程图）（看到的：动作过程图中，L50、L56 的请求带保持原位，L79、L87 的占用色块在 t=7s 左右直接于 cache 区域出现；没有清楚的下落或转化动作。）；物体连续 2/5：对象通过移动、变形来变化，观众"
+          ]
+        },
+        {
+          "round": 2,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "字幕断言显存差了“三个数量级”，而画面同时给出 5 token 与 10000 token；具体显存倍数不能仅由 token 数确定。事实卡 f4 的 claim 原文是“一个 4000 token 的请求比 50 token 的请求耗时显著更长，并占用更多 GPU 显存（KV Cache）。”，limitations 原文是“具体倍数取决于模型与硬件”。应",
+            "观众会相信：观众会认为两个请求都只算一个请求，但较长的 token 输入会消耗更多资源，因此按请求数限流可能忽略请求间很大的工作量差异；同时也可能把“5 token 与 10000 token 的请求显存恰好相差三个数量级”理解成确定结论。——按请求数忽略 token 工作量差异的总体结论有事实支持。事实卡 f1 的 claim 原文是“大模型推理中，资源消",
+            "两条带数字标签的请求条带用长度表示 token 数，但左条带约 90 px、右条带约 560 px（源码 L51，box[99,209→191,257]；L57，box[679,209→1241,257]），长度约为 6 倍；标签却分别是 5 token 和 10000 token，数量比为 2000 倍。与合同分镜中条带长度表示 token 数不符，图形的"
+          ]
+        },
+        {
+          "round": 3,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "上方请求条带用长度表示 token 数，但图上左侧“你好 5 token”条带约 90 px，右侧“摘要 10000 token”条带约 560 px，视觉长度仅约 6 倍而标签数值相差 2000 倍。位置约为左侧 [99,209→191,257]、右侧 [679,209→1241,257]；对应源码 L51、L57。应让长度编码与 token 数相符，或明"
+          ]
+        }
+      ],
+      "s6": [
+        {
+          "round": 1,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "字幕把测试观察说成无条件的一般结论。事实卡 f10 的 claim 原文是“队列深度是过载的第一个信号，而非错误率：负载测试中错误率面板前三分钟保持平坦，而等待队列深度从 8 涨到 347。”；limitations 原文是“单节点 vLLM 负载测试数据”。事实卡 f11 的 claim 原文是“平均 TTFT 会掩盖过载：排队中的请求还没产生首个 tok",
+            "观众会相信：观众会相信队列深度上升比错误率变化更早显出过载，且均值 TTFT 几乎不变时，P99 TTFT 仍可能大幅上升，因此仪表盘看起来正常也可能已经过载；字幕将这些说成普遍结论。——事实卡 f10 的 claim 原文是“队列深度是过载的第一个信号，而非错误率：负载测试中错误率面板前三分钟保持平坦，而等待队列深度从 8 涨到 347。”；limitat",
+            "队列深度与 P99 曲线的“红色高亮”在画面上不存在：两条曲线从 3s 起就是 coral（L69 color:\"coral\"、L112 color:\"coral\"），L71 与 L114 的高亮分支又用同一个 \"coral\" 原样重绘（区域 x399–592/y256–526 与 x979–1172/y254–526），14s 帧与 3s/8.5s 帧的线"
+          ]
+        },
+        {
+          "round": 2,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "14 秒画面下方字幕是“只看错误率和均值的仪表盘，其实已经过载。”，没有出现 must_see 指定的“看起来没事的仪表盘，其实已经过载”。将该时段字幕改为指定措辞即可。",
+            "合同的出场顺序是在 6 秒再引入均值与 P99 曲线，但 3 秒帧下排两张图及其数值已经完整可见（画面约 x690–1172、y216–526；源码 L80–L117）。应调整源码 L11 的 q2 出场时点，使下排曲线在 6 秒后再出现。"
+          ]
+        },
+        {
+          "round": 3,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "14 秒字幕“看起来没事的仪表盘，其实已经过载。”把单节点测试里的观察说成普遍结论；事实卡 f10 的限制为“单节点 vLLM 负载测试数据”，f11 的限制为“单节点测试；均值 vs 尾延迟的经典差异”。字幕应限定为相应测试情境。",
+            "观众会相信：观众会相信：过载时队列深度可能先于错误率变化；均值 TTFT 看起来几乎不变时，P99 仍可能大幅上升，因此仪表盘看起来正常也可能已经过载。最后这句话被说成了不带测试条件的一般结论。——事实卡 f10 的 claim 原文是“队列深度是过载的第一个信号，而非错误率：负载测试中错误率面板前三分钟保持平坦，而等待队列深度从 8 涨到 347。”；li"
+          ]
+        },
+        {
+          "round": 4,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "字幕“看起来没事的仪表盘，其实已经过载。”未限定为单节点测试情境，可能让观众将有限测试观察理解为普遍结论。事实卡 f10 的限制是“单节点 vLLM 负载测试数据”，f11 的限制是“单节点测试；均值 vs 尾延迟的经典差异”。",
+            "下排图表曲线尚未显示，但均值 TTFT 与 P99 TTFT 标签及其数值读数已出现在右侧空白区域。对应 L94–L95、L117–L118；图表轴与曲线此时尚未完整出现（L81、L93、L101、L113）。应让这些标签和读数也在 6 秒后随下排图表出现。",
+            "观众会相信：观众会相信：队列深度可能先于错误率显示过载；均值 TTFT 几乎不变时，P99 TTFT 仍可能大幅上升；看起来正常的仪表盘其实已经过载。——最后一句字幕没有限定适用情境，可能被理解为普遍结论。事实卡 f10 的 claim 原文是“队列深度是过载的第一个信号，而非错误率：负载测试中错误率面板前三分钟保持平坦，而等待队列深度从 8 涨到 347。"
+          ]
+        }
+      ],
+      "s5": [
+        {
+          "round": 1,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "蓝色条带没有停在桶边，而是穿过左侧斜边伸入梯形内部；条带由 L55–59 绘制，梯形边由 L34–38 绘制，交叠约在画布 x=113、y=360。",
+            "作为有体积的请求条带，它在 t=2s 和 t=6s 都穿过梯形左侧边界，视觉上呈现穿透桶壁；条带由 L55–59 绘制，桶边由 L34–38 绘制。",
+            "t=6s 桶内读数仍是 0，圆点在上方路径末端附近，未显示令牌滴入桶内并积攒到够用；圆点位置由 L103–110 绘制，桶内读数由 L166 绘制。"
+          ]
+        },
+        {
+          "round": 2,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "请求条带没有停在桶边，而是穿过桶左侧斜边伸入桶内；条带约在 x=−20 至 170、y=339 至 381，与约 x=113 的桶边相交。请调整 L78 的条带终点位置或 L80–82 的绘制位置，使条带停在桶外边缘。",
+            "蓝色请求条带作为实体穿过梯形桶壁；2 秒和 6 秒帧都可见，条带由 L80–82 绘制，桶左侧斜边由 L33–38 绘制。请将条带停在桶外，避免实体穿透桶壁。",
+            "上方排队路径虽可见，但三个圆点在路径末端附近，没有滴入桶内；此时桶内读数仍为 0。圆点由 L103–109 绘制，令牌读数由 L168 绘制。请演示令牌滴入并使桶内数量增加至够用。"
+          ]
+        },
+        {
+          "round": 3,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "蓝色请求条带穿过桶左侧斜边而非停在桶外：L82 绘制的条带在约 y=360 延伸到 x≈130，桶壁 L35–36 在该处约为 x≈113。应调整 L78–82 的条带终点，使其停在桶外缘。",
+            "请求条带作为有面积的图形穿透梯形桶壁：2 秒和 6 秒帧中，L82 的条带都越过 L35–36 的桶壁并进入桶内。应将条带停在桶外，避免穿透实体轮廓。",
+            "6 秒帧虽有上方排队条带和桶内圆点，但没有可见的令牌滴入、计数增加并达到够用的过程；画面此时还显示“0 令牌”。应演示令牌落入，并让读数随桶内令牌增加。"
+          ]
+        },
+        {
+          "round": 4,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "动作帧中读数与桶内点数从1变到3，但新出现的点直接处于桶内静止位置，没有可见的滴入过程；6秒帧也只显示桶内三个静止点。需补画令牌落入桶内并让读数同步增加的过程（相关绘制在L55–59、读数在L177）。",
+            "此前所说6秒显示“0令牌”与当前画面不符：6秒实际显示“3令牌”，桶内也有三个圆点；但当前关键帧和动作帧仍没有可见的令牌滴入过程。"
+          ]
+        },
+        {
+          "round": 5,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "令牌数量读数与桶内可见圆点数不一致：4.69s 动作帧中读数为 1，但桶内可见一个底部圆点和一个较高位置的圆点；6.0s 关键帧中读数为 3，但三个底部圆点之外，桶内还有一个正在移动的圆点。读数位于 L188，静止圆点由 L56–59 绘制，移动圆点由 L61–70 绘制。请调整补入动画与静止圆点的计数关系，避免画面显示的桶内圆点数与读数冲突。"
+          ]
+        },
+        {
+          "round": 6,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "6s关键帧的读数显示“3 令牌”，但桶内可见三个底部蓝色圆点和一个较高位置的蓝色圆点，共四个。较高圆点由L66–75的下落动画绘制，读数由L193绘制；请使下落圆点与静止点的计数关系和读数一致。"
+          ]
+        }
+      ],
+      "s8": [
+        {
+          "round": 1,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "竖直请求条带位于 KV 区域偏左，右侧有界队列与它分离，画面没有显示请求条带被队列挡住。源码 L59 的请求条带位于像素约 [379,371→405,493]；队列框和队列色块由 L67、L73 绘制，位于约 [570,220→690,480]。",
+            "动作帧显示四个元素一同显现；7.5 秒帧中四个元素已同时可见，没有呈现依次叠出的节拍。源码 L93–145 使用同一显现进度绘制这一组元素。",
+            "13 秒帧中令牌桶、分叉、曲线和退避箭头仍分布在显存条四周，没有汇聚到显存条上方。画面只在上方增加收束文字；源码 L105–143 绘制的四个元素仍在原有位置，L157 绘制收束句。"
+          ]
+        },
+        {
+          "round": 2,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "四元素仍在显存条下方周围，未汇聚到其上方；源码 L103–157 对应的令牌桶、分叉、曲线和退避箭头仍分别画在像素约 [569,289→711,381]、[779,399→871,481]、[549,537→731,581]、[500,406→591,414]。应在汇聚阶段将四元素移至显存条上方并形成可见的汇聚关系。",
+            "字幕“所以限流守的不是钱，是那块装不下的显存。”把显存约束说成排除了成本控制目的。事实卡 f1 的 claim 原文是“大模型推理中，资源消耗与 token 数强相关，而非请求数；一条请求可能是 5 token 的“你好”，另一条可能是 10000 token 的摘要任务，两者成本相差数个数量级。”limitations 原文是“token 数是估算成本的主",
+            "观众会相信：观众会相信限流守的是装不下的显存而不是钱，并相信令牌桶、路径选择、有界队列与退避共同服务于不过载、尽量多服务的目标。——字幕“所以限流守的不是钱，是那块装不下的显存。”作了排他性断言。事实卡 f1 的 claim 原文是“大模型推理中，资源消耗与 token 数强相关，而非请求数；一条请求可能是 5 token 的“你好”，另一条可能是 1000"
+          ]
+        },
+        {
+          "round": 3,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "该帧只出现令牌桶和三条路径分叉，队列深度曲线及退避箭头不可见，未呈现四元素依次叠出的节拍。",
+            "令牌桶与三条路径分叉可见，但队列深度曲线和退避箭头缺失，四元素没有围成一圈。",
+            "显存条上方只有四条汇聚线，四个元素本身没有汇聚到该处；应让四个元素移动至显存条上方并保留可辨认的图形。"
+          ]
+        },
+        {
+          "round": 4,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "7.5秒仅见令牌桶与三条路径；队列深度曲线（源码 L155–L163）和退避箭头（L177–L178）未见，四元素未按要求依次叠出。",
+            "7.5秒的画面只有令牌桶图形（L118）与三条分叉线（L137–L139），没有队列深度曲线（L155–L163）或退避箭头（L177–L178），也未围成一圈。",
+            "13秒显存条上方只见汇聚线，没有四个可辨认元素图形；源码 L187 的箭头汇到条形上方，L106 的条件使元素图形在10.8秒后不再绘制。"
+          ]
+        },
+        {
+          "round": 5,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "该关键帧可见令牌桶、三条路径和队列深度曲线，但没有清楚可辨的退避箭头，四元素未清晰围成一圈。请调整源码L168–L180的退避箭头出场进度或位置，使其在7.5秒关键帧已清楚出现并与其余三元素构成环形。",
+            "7.5秒只清楚看到令牌桶、三条路径和队列深度曲线，退避箭头没有清楚出现，因此未呈现依次叠出的完整四元素。源码 L168–L180 的退避箭头在该关键帧应可辨认。"
+          ]
+        },
+        {
+          "round": 6,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "空间关系错：要抓/托/连接的东西没真正接触（抓的部件停在空中、离物体很远），或一个物体的部件穿过另一个物体的身体（杆件横穿被抓的物体、箭头穿过卡片），或物体悬空、叠在不该叠的地方。 看到的：13s 的令牌桶卡片 L119 位于 [269,131→411,223]，与显存条 L27 的 [89,149→891,371] 明显重叠，覆盖了显存条上缘及内部区域；L",
+            "软质量平均 2.39/5（及格线 3.5）。最需要提升的维度：步骤清楚 2/5：每一步推导或过程都有对应的画面变化，观众能一步步跟上，没有跳步（看到的：动作过程图中，四元素到 7.5s 才集中出现；10s 后迅速移到显存条上缘，13s 已互相遮挡，步骤变化不够连贯易读。）；图文对应 2/5：公式、标签、读数和它们所指的图形一一对应（同色、相邻、引线清楚）（看",
+            "修改意见：把令牌桶、三条路径、队列深度曲线和退避箭头排成显存条外侧的清晰环形，留出彼此独立的标注位置；汇聚线只指向显存条边缘，不要穿过主体或文字。 / 调整最后一帧的收束排布：让四个元素保持可辨并共同指向显存条上方的结论句，避免结论、标题和图形挤在同一带。 / 删去重复的队列深度侧栏读数，或让它承担图表没有表达的作用；同时把队列深度、三条路径和退避标签移到不"
+          ]
+        }
+      ],
+      "s9": [
+        {
+          "round": 1,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "字幕反复说“限流，是优雅地拒绝，而不是崩溃”，容易让观众把拒绝当作限流的唯一处理方式。事实卡 f7 的 claim 原文是“当包到达时桶内令牌不足，有三种处理：整形（延迟到令牌足够）、管制（丢弃）、标记（降级发送）。” limitations 原文是“网络语境；LLM 服务中对应排队等待、拒绝（429）、降级”。字幕没有说明拒绝只是其中一种处理方式。",
+            "两个抽样帧中，左上方仍显示中文标题“优雅地拒绝，而不是崩溃”和英文小字标签；标题由源码 L10 绘制，画面位置约为 [80,53→431,121] 像素范围，与“只剩……一行字”的要求不符。",
+            "观众会相信：观众会把限流理解为以优雅拒绝来应对，而不是让系统崩溃；这句话也容易让人以为拒绝就是限流的处理方式。——事实卡 f7 的 claim 原文是“当包到达时桶内令牌不足，有三种处理：整形（延迟到令牌足够）、管制（丢弃）、标记（降级发送）。” limitations 原文是“网络语境；LLM 服务中对应排队等待、拒绝（429）、降级”。字幕和画面将限流直"
+          ]
+        },
+        {
+          "round": 2,
+          "pass": false,
+          "rules": [],
+          "issues": [
+            "字幕与点题句反复呈现“限流，是优雅地拒绝，而不是崩溃”（1.5s 点题句约在 x=769–1215、y=341–371；对应源码 L75–88），容易让观众把拒绝理解为限流的唯一处理方式。事实卡 f7 的 claim 原文是“当包到达时桶内令牌不足，有三种处理：整形（延迟到令牌足够）、管制（丢弃）、标记（降级发送）。” limitations 原文是“网络语",
+            "在点题句定格画面中，上方偏左仍可见英文小标题和中文标题；约在 x=80–431、y=53–121，对应源码 L13。故画面不符合“只剩……一行字”。",
+            "观众会相信：观众会看到并听到“限流，是优雅地拒绝，而不是崩溃”，容易理解为限流就是拒绝请求、以避免系统崩溃。——这句话把“拒绝”突出成限流的处理方式，没有交代还可排队等待或降级。事实卡 f7 的 claim 原文是“当包到达时桶内令牌不足，有三种处理：整形（延迟到令牌足够）、管制（丢弃）、标记（降级发送）。” limitations 原文是“网络语境；LLM"
+          ]
+        }
+      ]
+    },
+    "versions": {
+      "s1": [
+        {
+          "n": 1,
+          "identity": "fe99ca5ead425ae7",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 4
+        },
+        {
+          "n": 2,
+          "identity": "b70a426a4d3047f3",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 2
+        },
+        {
+          "n": 3,
+          "identity": "fbe167ecaf2eae8c",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 4,
+          "identity": "4e61b6399c2d9b37",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "e6e17b07fb3c1c32",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 6,
+          "identity": "a80bcc5235e2c10e",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 7,
+          "identity": "dd556fb8506b40bb",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 8,
+          "identity": "2407d4dee61b7d5d",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 9,
+          "identity": "095f1387a40f1d53",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 10,
+          "identity": "eda68676478c69ca",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 11,
+          "identity": "16430e8d6bdc6a44",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 4
+        },
+        {
+          "n": 12,
+          "identity": "1ff2d10bc6613c24",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 13,
+          "identity": "0149123e1a8ebcb6",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        }
+      ],
+      "s6": [
+        {
+          "n": 1,
+          "identity": "c90c7cccc015af67",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 2,
+          "identity": "14e84d47ad624847",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 3,
+          "identity": "50f13bbb8723b10c",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 4,
+          "identity": "33a79d991b9def90",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "fc1c15dd5e8269ac",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 6,
+          "identity": "6e682a2a943dd86b",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 7,
+          "identity": "2249ffb6be6092a9",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 8,
+          "identity": "9ffbe313b1c0e9ce",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 9,
+          "identity": "44d3865108a74938",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 2
+        },
+        {
+          "n": 10,
+          "identity": "282bd7e9b50f2648",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 2
+        },
+        {
+          "n": 11,
+          "identity": "3bb566e253bbf715",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 12,
+          "identity": "6e33f21c627c55a8",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 13,
+          "identity": "f7efd9a7e7ca74d3",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 14,
+          "identity": "584563a3e8501e79",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 15,
+          "identity": "52abbefd2e215424",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        }
+      ],
+      "s3": [
+        {
+          "n": 1,
+          "identity": "b187100f26386336",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 2,
+          "identity": "57aab9f864ad2370",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 3,
+          "identity": "51d8c3223037fbb0",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 4,
+          "identity": "101be975bda60b95",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "e508d1ae15a533ff",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 6,
+          "identity": "8f6c59e0414d2562",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 7,
+          "identity": "e6fbbc129b2b6edd",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 8,
+          "identity": "261b9defef21ce1b",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 9,
+          "identity": "4ced82c026a73fab",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 10,
+          "identity": "96b26ea5b7180d6d",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 11,
+          "identity": "cef6cb467805c5e3",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 12,
+          "identity": "492682447c3e5f9d",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 1
+        },
+        {
+          "n": 13,
+          "identity": "9dc659b2d4d6f877",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 14,
+          "identity": "c147139a771aa5d3",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 15,
+          "identity": "6ff8e99425b2cff7",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        }
+      ],
+      "s2": [
+        {
+          "n": 1,
+          "identity": "6bdc6f46d0b48593",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 2,
+          "identity": "f85f606e8f23fb74",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 3,
+          "identity": "dccc7e4757549940",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 4,
+          "identity": "5147ee74f2c32046",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "faf24773361bbaf4",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 6,
+          "identity": "9549982e88c62164",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 7,
+          "identity": "18086e92884e382f",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 8,
+          "identity": "ff5fc33816efe6dd",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 9,
+          "identity": "c56c7e63f291f419",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 10,
+          "identity": "05feb5ca17e94a32",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 11,
+          "identity": "998ff30d9535b848",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 12,
+          "identity": "3c65d092b0c74fd3",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 13,
+          "identity": "da77a35ca3c87b2e",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 14,
+          "identity": "a3b2ae481c7ca7e9",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 15,
+          "identity": "e2cae1f019aa8aa4",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        }
+      ],
+      "s4": [
+        {
+          "n": 1,
+          "identity": "85fd421b0f29c2d7",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 2,
+          "identity": "3e4af033a22dd657",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 4
+        },
+        {
+          "n": 3,
+          "identity": "2d99f7be77b16591",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 4,
+          "identity": "4564b0b6b3999dda",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "a855c3827a8b1d4a",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 6,
+          "identity": "32b3f1009ec5b8ef",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 7,
+          "identity": "9ea72e96a9cd5f53",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 8,
+          "identity": "40398aed0462c8cd",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 9,
+          "identity": "a89d1190a3a3d925",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 10,
+          "identity": "802d3e9d59da20e1",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 11,
+          "identity": "3adb41b20ee15334",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 12,
+          "identity": "eb6d8e6d8fb01747",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 13,
+          "identity": "4348f074def679a6",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 2
+        },
+        {
+          "n": 14,
+          "identity": "f1e750f620eafb4f",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 2
+        },
+        {
+          "n": 15,
+          "identity": "f461d4f10610d70e",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        }
+      ],
+      "s5": [
+        {
+          "n": 1,
+          "identity": "17260d09706958f4",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 2,
+          "identity": "fb738af3e910a9f4",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 3,
+          "identity": "1c7eae0cd2f9f527",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 4,
+          "identity": "1c068df467c3a88c",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "3fd2e1bcf4a190c5",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 6,
+          "identity": "9ac4a30d16dd4e58",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 7,
+          "identity": "1f925102c45ba60d",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 8,
+          "identity": "5a60ae54b95f4b5f",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 9,
+          "identity": "d688ef36cc449950",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 4
+        },
+        {
+          "n": 10,
+          "identity": "7ed0c27998646ec1",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 11,
+          "identity": "426d515861651481",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 4
+        },
+        {
+          "n": 12,
+          "identity": "695f13a1e7d71959",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 2
+        },
+        {
+          "n": 13,
+          "identity": "af2b573b7a2464b9",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 1
+        },
+        {
+          "n": 14,
+          "identity": "49766128796c1f4b",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 1
+        },
+        {
+          "n": 15,
+          "identity": "9e3e9b000bf33dc5",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        }
+      ],
+      "s7": [
+        {
+          "n": 1,
+          "identity": "a485247e984adb24",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 2,
+          "identity": "fad668c00d3310ff",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 3,
+          "identity": "f9566590e14d6d95",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 4,
+          "identity": "604bb8094d552c51",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "4824f6d768de7e25",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 6,
+          "identity": "eff2cd22764589e3",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 7,
+          "identity": "84f2712a81469c8a",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 8,
+          "identity": "9e0b82470b471046",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 9,
+          "identity": "ba2ab8f973e7c19f",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 10,
+          "identity": "9589b3c5a37dc771",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 11,
+          "identity": "e9bd2d01501d8f6d",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 12,
+          "identity": "34707fcf3c8d6347",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 13,
+          "identity": "7927357f69af65e6",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 14,
+          "identity": "1182bcb369be5177",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 15,
+          "identity": "a0a2dbd71e8fac54",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        }
+      ],
+      "s8": [
+        {
+          "n": 1,
+          "identity": "9d5d1b893a014281",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 2,
+          "identity": "6f94f4d39781cdf3",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 3,
+          "identity": "abaeac67ec51f290",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 4,
+          "identity": "06eb120c5d66aaa5",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "8645dd5df2187202",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 6
+        },
+        {
+          "n": 6,
+          "identity": "c687cd413eff29f6",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 7,
+          "identity": "e6e6fdd6e3976271",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 5
+        },
+        {
+          "n": 8,
+          "identity": "43abcdad8e802be5",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 9,
+          "identity": "5bf47042e096c9bd",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 10,
+          "identity": "1f99b483b22c05ad",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": false,
+          "review_blockers": 99
+        },
+        {
+          "n": 11,
+          "identity": "32735a8eea6e8b77",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 12,
+          "identity": "dda492d64187008d",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 5
+        },
+        {
+          "n": 13,
+          "identity": "5566a020c41e7efa",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 4
+        },
+        {
+          "n": 14,
+          "identity": "f3cdf90b0780b985",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 2
+        },
+        {
+          "n": 15,
+          "identity": "c90d266c86029d9d",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        }
+      ],
+      "s9": [
+        {
+          "n": 1,
+          "identity": "54aea94c524b4b5e",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 2,
+          "identity": "940ab1686bec5bf5",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 3,
+          "identity": "13f9f5259713bfb7",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 4,
+          "identity": "2142d79dfac18691",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 5,
+          "identity": "b5f2b7e08191ff3d",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 6,
+          "identity": "c7d098eed8f35596",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 7,
+          "identity": "cc74db0aa986535e",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 8,
+          "identity": "044f871c1fcc6d98",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 9,
+          "identity": "f20bfcce54e20b24",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 10,
+          "identity": "bd40e5bd6cd4401c",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 3
+        },
+        {
+          "n": 11,
+          "identity": "63f3b0f503babb5f",
+          "reviewed": true,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 4
+        },
+        {
+          "n": 12,
+          "identity": "d9e925802e7bb6de",
+          "reviewed": false,
+          "technical_pass": true,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 13,
+          "identity": "b996ff1ff14ba232",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 14,
+          "identity": "f07de4e7ecd7eeee",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        },
+        {
+          "n": 15,
+          "identity": "aa6dcecaba08ce69",
+          "reviewed": false,
+          "technical_pass": false,
+          "directory": true,
+          "review_blockers": 99
+        }
+      ]
+    },
+    "ladder": {
+      "s1": {
+        "streak": {},
+        "identities": [
+          "fe99ca5ead425ae7e5f6e088dbba750690ce47b9155e6fe3038e8b7349f56dca",
+          "b70a426a4d3047f3c02a6538c0622b69a76c369e3b8be1ead3bd114501418f14",
+          "fbe167ecaf2eae8c5b5120f462284b36426c8fa478e03064426c6ce02c039078",
+          "4e61b6399c2d9b37f4a4a2065fa2928976987b51533bcfe2b63af0015e7e92b8",
+          "e6e17b07fb3c1c321d1b9b516c7e2945722aee997045e3f40230c849066c7198",
+          "a80bcc5235e2c10e3329f2933db913b0c42c15b603bf495ed3b94bf7b21f83c8",
+          "2407d4dee61b7d5dbf0f9c45de5045df4cc7ee309533bae7d323166fbf4f74c5",
+          "eda68676478c69ca4723d6fc750ba1432cadf2d5ec6c358aa2558ef2a6b73aa0",
+          "16430e8d6bdc6a44d87bfd0ac5db10ba85483a6be32d6d38e02eefa02288ad80",
+          "1ff2d10bc6613c24a2e3d9e9be0876af9f0f8efd60c0a58a3b392d6c0c079ae1",
+          "0149123e1a8ebcb6b7ed1beef0296250f3d0f556c802489ded43b1025f9f6544"
+        ],
+        "level": 2,
+        "review_streak": {
+          "review:must_see:4": 3,
+          "review:science": 4,
+          "review:must_see:5": 1
+        }
+      },
+      "s5": {
+        "streak": {},
+        "identities": [
+          "1c068df467c3a88cdc2eb65d27e2f9608d6aa550c801225199c34ecc873652ff",
+          "3fd2e1bcf4a190c531d5b7ae6a0e823d62cdd5c46795f79f30fef0c2e1bee676",
+          "9ac4a30d16dd4e58f564735504db6756f26dc21c686f5d0d2753f3b8a20b4ebb",
+          "1f925102c45ba60d7f3070f447e066e0aa0af44f58b7521fa9ab9998d777a556",
+          "5a60ae54b95f4b5f9ad3e8618670b386cb24a7a7f9ac09f1d1440b2cd336b27f",
+          "d688ef36cc449950db4cfaba3a6d7bb9fd7a07c6785012558feed4eb15877a3a",
+          "7ed0c27998646ec184b27cd49e661e641733718a75c67b82c6b8615feef7c4a5",
+          "426d5158616514812136afb49adbc2ad9e18a9da2e640a1cd059251cb45c8731",
+          "695f13a1e7d71959b724bd5715fb1e922d4920fbeff922af5929e3ce69c978cf",
+          "af2b573b7a2464b973a77b47ba697c75d293f3d538cc74b25dc11c6cc7310d95",
+          "49766128796c1f4b6f23cf798fb3a18eabff289e207b5dbb7b6f4ddccfaaa6a1",
+          "9e3e9b000bf33dc5a90cdca7599fcbfa609c77413045ea59ac9b130fd06c584e"
+        ],
+        "level": 2,
+        "review_streak": {
+          "review:science": 6
+        }
+      },
+      "s4": {
+        "streak": {},
+        "identities": [
+          "2d99f7be77b16591dc31b315379421d2e6ca8d8edcac6f947c8a09a842bf34c9",
+          "4564b0b6b3999dda3d05803ec63db5ba439552579f699e1f94e0a046c622ca27",
+          "a855c3827a8b1d4aeda23188abc24a93909ba002ed7b8445f169188f46f5fa8f",
+          "32b3f1009ec5b8ef8f41246db0351e0684c46a79f65c15f6e3044a0f0b1471cf",
+          "9ea72e96a9cd5f53bec92591fe48872401f0a4864afb088e5faf1091dbf24a9f",
+          "a89d1190a3a3d9250895c7a6b20755cb8ae6a62b9ad14e2f6d3715cfe356e647",
+          "802d3e9d59da20e104e7b0e1cbd21d54ef1e311913fdd915c0846c61a2022c5c",
+          "3adb41b20ee15334565aa72dc89928bdaa4341e636e41a4b4c47df2ea62c1609",
+          "eb6d8e6d8fb01747693d7b1821712be52d88691f4d0bd73ccbadfdacc3611945",
+          "4348f074def679a683fb5db295aaa21a92b1237d285ca43e0960138beb603d4d",
+          "f1e750f620eafb4ff79c9bb5511ba4a0f92b9225d90b896dd5562064978f8bac",
+          "f461d4f10610d70ead6860e2993bdbf27ead2eb3109e0fe7ca7dd161c3df45f0"
+        ],
+        "level": 2,
+        "review_streak": {
+          "review:must_see:2": 1,
+          "review:science": 2,
+          "review:hard_failure:9": 2
+        }
+      },
+      "s2": {
+        "streak": {
+          "empty_area": 7,
+          "subject_too_small": 1
+        },
+        "identities": [
+          "dccc7e47575499404b7d098ca6491424d33d87ecc64cb30809b7690ba3631226",
+          "9549982e88c62164cc3b776e985db147c913cbd577a092d5e05104982622309e",
+          "18086e92884e382f953f1901cfcda72f3c28b31abb7deea33fe0bc95ac50440c",
+          "ff5fc33816efe6dd4834b9abeca8ba822b1cb1b90504ac4bfb0e4590187b02e8",
+          "c56c7e63f291f419a4b7909b7e3b0dcd710d88fbe22d434a2442460a43d3e38b",
+          "05feb5ca17e94a323b6dc85ef46c94f07c5b3d17e6548f859f03ba5821138d4c",
+          "998ff30d9535b84886448c7040a933850a3f0e30adfd19b856899263ce93bdac",
+          "3c65d092b0c74fd39b88051e87c314a8a684686b7bb667665885eea9d2a9ecd1",
+          "a3b2ae481c7ca7e9cf7b4c3ed929ab6b28b8a8f527c62719917a243d351ea81c",
+          "e2cae1f019aa8aa49569d0730356f465a509d1357ab05aaf9290cbb1b00cbc24"
+        ],
+        "level": 3,
+        "review_streak": {}
+      },
+      "s6": {
+        "streak": {
+          "empty_area": 3,
+          "text_over_graphics": 3
+        },
+        "identities": [
+          "50f13bbb8723b10cf2c1e73c24cfc5cd879b7e31e966dd4a117284a6716daa45",
+          "33a79d991b9def9000f3f8e1ce36859be10ca0f97fa220c8f5f28cd8a83032a0",
+          "fc1c15dd5e8269ac5e4ad5dd64574819318008e2fb24dbbd6a082db101593250",
+          "6e682a2a943dd86be4d13f893eca37010e339c7cc3577ea63cadf0bba8e5f262",
+          "2249ffb6be6092a939e2465f17a6fc0ad05471c0dc8103d3774615a41a10a5bb",
+          "9ffbe313b1c0e9ce82035b15cfc77f42f0a52d586db6273cacdbacd3c302d8c5",
+          "44d3865108a74938d7be35070ec025bb951119c6e1344b86ad97b4864e057622",
+          "282bd7e9b50f2648cf833965b2dd06b45b7913050dad7a2f4835d887ac1513e6",
+          "3bb566e253bbf715ff8a279a5572f4fab76bc5b3f403b72c1ad9399fb107dad9",
+          "6e33f21c627c55a878c1cf7caa601efda7a7549e665381e9a99922e61dbbc103",
+          "f7efd9a7e7ca74d3757a8500628b4bde1afed21332078dbbfe04c53df94961a4",
+          "52abbefd2e2154244cd894f10b1e85cd4bad550ba228ec17ee0686c56adf7536"
+        ],
+        "level": 2,
+        "review_streak": {
+          "review:timing": 1,
+          "review:science": 2
+        }
+      },
+      "s3": {
+        "streak": {},
+        "identities": [
+          "8f6c59e0414d25622f480f407223e4ab58ebf22e510750a208057e1a46d0520f",
+          "e6fbbc129b2b6edd3f4f8e953e651d1aca0ad104d52a88c573aa9bcb626a2b5b",
+          "96b26ea5b7180d6d004e7a70c9703ce3b0da2029445e27daa701fbb5ea0dd4cd",
+          "cef6cb467805c5e3a57f57305e4a31a6b58657a5e6c1788e87b629aa7d5c2ac9",
+          "492682447c3e5f9dc782dfd12171a5dd666c6f4385824b2ef88e506770039c32",
+          "c147139a771aa5d315b8bafa2e8f9ededa72271423e9cfd429204497933fd1ee",
+          "4862ce1b4ba26028579b0536035b5c9b8042523a39ce5063544b623e17b79e26",
+          "6ff8e99425b2cff7e5064be4e3d92c4e6f2a713f996a7fc1d184360368fd7c94"
+        ],
+        "level": 2,
+        "review_streak": {
+          "review:hard_failure:5": 2
+        }
+      },
+      "s7": {
+        "streak": {
+          "text_over_graphics": 15,
+          "text_low_contrast": 15
+        },
+        "identities": [
+          "604bb8094d552c51c9e36d19e4077d954e6cf38d3cd87fc4932d54378210d317",
+          "4824f6d768de7e25c807afb730986d35c79384768c102ad1c30d7060676a35b2",
+          "eff2cd22764589e3bd74f0c4a7b76d87c37bf161097db582efcb4a66f412dcdf",
+          "84f2712a81469c8a2e1152f130b43d6b5db6ce213083d360bf44c2c3ca3ba6da",
+          "9e0b82470b4710462d47147d5d4659dc32b18fe2ef85dcdc77c4cce59caade00",
+          "ba2ab8f973e7c19f9174d8c8ab0711226810b00711684b60a429c52c6e6be0f6",
+          "9589b3c5a37dc771fd4c91103c0939841916f2e1af4597cc80b64be4b9803355",
+          "e9bd2d01501d8f6d2b3927821acd0b1c5e685f2dd0a4514a2d473f8922016052",
+          "34707fcf3c8d6347e499cda4deccccba383941501b4567ea311d723257920f3d",
+          "7927357f69af65e644bb5dd8c2b49525aee74b6d7fec199d2bf36144b72d798b",
+          "1182bcb369be5177a908ad405d26ad1207df54b0ef6f0a8de43dd3226bf0b1d5",
+          "a0a2dbd71e8fac54c351d4d77a33a108310cc08ccef016686cfe3e612887bd78"
+        ],
+        "level": 3,
+        "review_streak": {}
+      },
+      "s8": {
+        "streak": {},
+        "identities": [
+          "8645dd5df2187202bbabd41345ad03906c46294d04a76e016db1a0b06e73f58d",
+          "c687cd413eff29f6d6859872c5d3e9435b0da9bafe711aaa2282f3d4d38c3641",
+          "e6e6fdd6e39762714862471b2f71aaf7fc5762c3805f5d10f0e81cc5a139e938",
+          "43abcdad8e802be50ba030f6b9a8799bc3562b739be4da7a16467f043ded24fd",
+          "5bf47042e096c9bd9d6c9e1b6f66e4338d0baa78d13b75035a47d6b2b6b2e7b8",
+          "32735a8eea6e8b77b6222a9e21b24ff4fe9528205800ca3f78c7f986421613f8",
+          "dda492d64187008db21457a0df3311bf1861c413330e0eb4186797fcb8ac72b6",
+          "5566a020c41e7efa129eb45c50b96a25ec598078e4b17e35fdb75e36041926be",
+          "f3cdf90b0780b98584e27228704aa39f484b5c868043928deb0f8432b6168a88",
+          "c90d266c86029d9dfa2563d1873b0f95951ae596ffd2bc8ebdf206fc17a61eed"
+        ],
+        "level": 1,
+        "review_streak": {
+          "review:aesthetic:quality": 1,
+          "review:aesthetic:contact_wrong": 1
+        }
+      },
+      "s9": {
+        "streak": {
+          "empty_area": 3,
+          "stage_mostly_empty": 3,
+          "subject_too_small": 3,
+          "stage_sparse": 3
+        },
+        "identities": [
+          "2142d79dfac18691e498078a30e549db2ae2b2de55c3ae125578f3de782900ea",
+          "b5f2b7e08191ff3d96331f206ae83e268dbb419c917a76cf9da8f059d5a47567",
+          "c7d098eed8f35596749012b0fd11df8d64c4bbda989272c6cfca8a445498f4ee",
+          "cc74db0aa986535ec45015f1177b6020871e0259ee280008991640845eec6087",
+          "044f871c1fcc6d98dabe8ce8984c2c42831b6836d60e62a8feb455c8a5d7464d",
+          "f20bfcce54e20b24e3c3797dd62101279f50702186ca6e177bd51bc89f631ef5",
+          "bd40e5bd6cd4401cb7a400efd6aa3202f13fd3b01ba1fa4bcc2c8c7a3a631255",
+          "63f3b0f503babb5f7fb43ff58b2dc2363a103c8dac1ff44a7149b1765f571844",
+          "d9e925802e7bb6de5b36b9acf82c67e2afee9369daae237ea8b538e3c11b4a58",
+          "b996ff1ff14ba232cb81278af573a9a3ccb8cf0dcb0d89250b226e9cf0c23774",
+          "f07de4e7ecd7eeee6a350e8164a4da5175aacdbdbe0b87347cfbef1af3b7dfcc",
+          "aa6dcecaba08ce691b7f6c6184ccc6dd4d7d1e9afe4fa10cc56001f59f5c7e55"
+        ],
+        "level": 2,
+        "review_streak": {
+          "review:must_see:4": 2,
+          "review:must_see:3": 1,
+          "review:science": 2
+        }
+      }
+    },
+    "technical_failures": {
+      "s6": {
+        "count": 3,
+        "identities": [
+          "6e33f21c627c55a878c1cf7caa601efda7a7549e665381e9a99922e61dbbc103",
+          "f7efd9a7e7ca74d3757a8500628b4bde1afed21332078dbbfe04c53df94961a4",
+          "52abbefd2e2154244cd894f10b1e85cd4bad550ba228ec17ee0686c56adf7536"
+        ],
+        "last_kinds": [
+          "empty_area",
+          "text_over_graphics"
+        ]
+      },
+      "s2": {
+        "count": 1,
+        "identities": [
+          "e2cae1f019aa8aa49569d0730356f465a509d1357ab05aaf9290cbb1b00cbc24"
+        ],
+        "last_kinds": [
+          "empty_area",
+          "subject_too_small"
+        ]
+      },
+      "s9": {
+        "count": 3,
+        "identities": [
+          "b996ff1ff14ba232cb81278af573a9a3ccb8cf0dcb0d89250b226e9cf0c23774",
+          "f07de4e7ecd7eeee6a350e8164a4da5175aacdbdbe0b87347cfbef1af3b7dfcc",
+          "aa6dcecaba08ce691b7f6c6184ccc6dd4d7d1e9afe4fa10cc56001f59f5c7e55"
+        ],
+        "last_kinds": [
+          "empty_area",
+          "stage_mostly_empty",
+          "stage_sparse",
+          "subject_too_small"
+        ]
+      },
+      "s7": {
+        "count": 1,
+        "identities": [
+          "a0a2dbd71e8fac54c351d4d77a33a108310cc08ccef016686cfe3e612887bd78"
+        ],
+        "last_kinds": [
+          "text_low_contrast",
+          "text_over_graphics"
+        ]
+      }
+    },
+    "handoff": [
+      "s2",
+      "s3",
+      "s6",
+      "s5",
+      "s4",
+      "s7",
+      "s9",
+      "s8"
+    ]
+  }
+}

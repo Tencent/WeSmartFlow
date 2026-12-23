@@ -105,6 +105,7 @@ _DOWNLOAD_SUFFIX_BY_FILE_TYPE = {
     "viz": ".html",
     "pdf_card": ".pdf",
     "md_note": ".md",
+    "explainer_video": ".mp4",
     "course_outline": ".json",
     "course_plan": ".md",
     "chapter_overview": ".md",
@@ -382,7 +383,7 @@ def _extract_guide_json(text: str) -> dict:
 
 
 @router.get("/{doc_id}/study-guide")
-async def get_study_guide(doc_id: str, user_id: str = Depends(get_current_user)):
+def get_study_guide(doc_id: str, user_id: str = Depends(get_current_user)):
     """返回已生成的学习建议（issue #1 系列：上传后先告诉用户怎么学）。"""
     try:
         doc = DocumentService()._assert_doc_owner(user_id, doc_id)
@@ -404,34 +405,41 @@ async def get_study_guide(doc_id: str, user_id: str = Depends(get_current_user))
 @router.post("/{doc_id}/study-guide")
 async def generate_study_guide(doc_id: str, user_id: str = Depends(get_current_user)):
     """生成学习建议：适合什么基础 / 先看哪几节 / 哪里难（一次性 LLM 调用）。"""
-    try:
-        doc = DocumentService()._assert_doc_owner(user_id, doc_id)
-    except DocumentNotFound:
-        raise HTTPException(status_code=404, detail="文档不存在") from None
-    guide_path = Path(doc.get_file_path()).parent / "study_guide.json"
-    if guide_path.exists():
-        import json as _json
+    import asyncio
+    import json as _json
 
-        guide = _json.loads(guide_path.read_text("utf-8"))
-        if (
-            doc.file_type not in _GENERATED_PDF_FILE_TYPES
-            or not _is_bad_generated_pdf_guide(guide)
-        ):
-            return {"generated": True, "guide": guide}
-        guide_path.unlink(missing_ok=True)
+    def _prepare():
+        try:
+            doc = DocumentService()._assert_doc_owner(user_id, doc_id)
+        except DocumentNotFound:
+            raise HTTPException(status_code=404, detail="文档不存在") from None
+        guide_path = Path(doc.get_file_path()).parent / "study_guide.json"
+        if guide_path.exists():
+            guide = _json.loads(guide_path.read_text("utf-8"))
+            if (
+                doc.file_type not in _GENERATED_PDF_FILE_TYPES
+                or not _is_bad_generated_pdf_guide(guide)
+            ):
+                return guide_path, guide, None
+            guide_path.unlink(missing_ok=True)
+        try:
+            content = DocumentService().get_content(user_id, doc_id).get("content", "")
+        except Exception as e:  # pylint: disable=broad-except
+            raise HTTPException(status_code=400, detail=f"文档内容读取失败: {e}") from e
+        if not content or len(content.strip()) < 50:
+            raise HTTPException(
+                status_code=400, detail="文档内容为空，无法生成学习建议"
+            )
+        return guide_path, None, content
 
-    # 读文档内容前 6000 字（够 LLM 判断基础/顺序/难点）
-    try:
-        content = DocumentService().get_content(user_id, doc_id).get("content", "")
-    except Exception as e:  # pylint: disable=broad-except
-        raise HTTPException(status_code=400, detail=f"文档内容读取失败: {e}") from e
-    if not content or len(content.strip()) < 50:
-        raise HTTPException(status_code=400, detail="文档内容为空，无法生成学习建议")
+    guide_path, cached_guide, content = await asyncio.to_thread(_prepare)
+    if cached_guide is not None:
+        return {"generated": True, "guide": cached_guide}
 
     from services.llm_factory import get_llm
 
     # 学习规划是用户触发的操作：走用户额度（拦截 + 记账）
-    llm = get_llm(user_id, scene="chat")
+    llm = await asyncio.to_thread(get_llm, user_id, scene="chat")
     prompt = (
         "根据以下资料内容，输出一份简短的学习建议，"
         "帮助用户决定怎么学这份材料。只能是 JSON：\n"
@@ -442,7 +450,7 @@ async def generate_study_guide(doc_id: str, user_id: str = Depends(get_current_u
         f"资料内容：\n{content[:6000]}"
     )
     try:
-        resp = llm.think(
+        resp = await llm.async_think(
             messages=[
                 {"role": "system", "content": "你是学习规划助手，只输出 JSON。"},
                 {"role": "user", "content": prompt},
@@ -458,9 +466,9 @@ async def generate_study_guide(doc_id: str, user_id: str = Depends(get_current_u
             status_code=502, detail="学习建议生成失败：模型未返回有效内容"
         )
 
-    import json as _json
-
-    guide_path.write_text(_json.dumps(guide, ensure_ascii=False, indent=2), "utf-8")
+    await asyncio.to_thread(
+        guide_path.write_text, _json.dumps(guide, ensure_ascii=False, indent=2), "utf-8"
+    )
     return {"generated": True, "guide": guide}
 
 
@@ -492,7 +500,7 @@ async def upload_document(
 
 
 @router.post("/{doc_id}/extract")
-async def trigger_extract(
+def trigger_extract(
     doc_id: str,
     background_tasks: BackgroundTasks,
     user_id: str = Depends(get_current_user),
@@ -505,7 +513,7 @@ async def trigger_extract(
 
 
 @router.get("/{doc_id}/content")
-async def get_document_content(doc_id: str, user_id: str = Depends(get_current_user)):
+def get_document_content(doc_id: str, user_id: str = Depends(get_current_user)):
     """获取文档内容（支持分段获取）。"""
     try:
         return DocumentService().get_content(user_id, doc_id)
@@ -518,7 +526,7 @@ async def get_document_content(doc_id: str, user_id: str = Depends(get_current_u
 # ── 文件读取（核心两个接口） ──────────────────────────────────────────
 
 
-async def _get_document_raw(doc_id: str, request: Request):
+def _get_document_raw(doc_id: str, request: Request):
     """读取文档主资源。
 
     URL 参数：
@@ -529,7 +537,7 @@ async def _get_document_raw(doc_id: str, request: Request):
     user_id, query_ticket = get_user_from_request_flexible(request, doc_id)
     try:
         rf = resolve_main(doc_id, user_id)
-    except ResolverNotFound:
+    except (ResolverNotFound, AssetPathInvalid):
         raise HTTPException(404, "文件不存在")
 
     download = request.query_params.get("download") in {"1", "true", "yes"}
@@ -547,13 +555,13 @@ async def _get_document_raw(doc_id: str, request: Request):
 
 
 @router.get("/{doc_id}/raw", operation_id="get_document_raw")
-async def get_document_raw(doc_id: str, request: Request):
-    return await _get_document_raw(doc_id, request)
+def get_document_raw(doc_id: str, request: Request):
+    return _get_document_raw(doc_id, request)
 
 
 @router.head("/{doc_id}/raw", include_in_schema=False)
-async def head_document_raw(doc_id: str, request: Request):
-    return await _get_document_raw(doc_id, request)
+def head_document_raw(doc_id: str, request: Request):
+    return _get_document_raw(doc_id, request)
 
 
 @router.post("/{doc_id}/ticket", operation_id="create_document_ticket")
@@ -568,7 +576,7 @@ def create_document_ticket(
     """
     try:
         resolve_main(doc_id, user_id)
-    except ResolverNotFound:
+    except (ResolverNotFound, AssetPathInvalid):
         raise HTTPException(404, "文件不存在")
     minutes = max(1, min(minutes, MAX_TICKET_MINUTES))
     return {
@@ -577,7 +585,7 @@ def create_document_ticket(
     }
 
 
-async def _get_document_asset(doc_id: str, sub_path: str, request: Request):
+def _get_document_asset(doc_id: str, sub_path: str, request: Request):
     """读取文档主资源同目录下的伴生文件。
 
     例如 HTML 卡片 ``card.html`` 内嵌图片：
@@ -597,13 +605,13 @@ async def _get_document_asset(doc_id: str, sub_path: str, request: Request):
 
 
 @router.get("/{doc_id}/asset/{sub_path:path}", operation_id="get_document_asset")
-async def get_document_asset(doc_id: str, sub_path: str, request: Request):
-    return await _get_document_asset(doc_id, sub_path, request)
+def get_document_asset(doc_id: str, sub_path: str, request: Request):
+    return _get_document_asset(doc_id, sub_path, request)
 
 
 @router.head("/{doc_id}/asset/{sub_path:path}", include_in_schema=False)
-async def head_document_asset(doc_id: str, sub_path: str, request: Request):
-    return await _get_document_asset(doc_id, sub_path, request)
+def head_document_asset(doc_id: str, sub_path: str, request: Request):
+    return _get_document_asset(doc_id, sub_path, request)
 
 
 # ── 删除 / 节点挂接 ──────────────────────────────────────────────────
@@ -620,7 +628,7 @@ def delete_document(doc_id: str, user_id: str = Depends(get_current_user)):
 
 
 @router.get("/{doc_id}/nodes")
-async def get_document_nodes(doc_id: str, user_id: str = Depends(get_current_user)):
+def get_document_nodes(doc_id: str, user_id: str = Depends(get_current_user)):
     """获取文档关联的知识节点。"""
     try:
         return DocumentService().list_document_nodes(user_id, doc_id)
@@ -629,7 +637,7 @@ async def get_document_nodes(doc_id: str, user_id: str = Depends(get_current_use
 
 
 @router.get("/nodes/{node_id}/documents")
-async def get_node_documents(node_id: str, user_id: str = Depends(get_current_user)):
+def get_node_documents(node_id: str, user_id: str = Depends(get_current_user)):
     """获取知识节点关联的文档。"""
     try:
         return DocumentService().list_node_documents(user_id, node_id)
@@ -638,7 +646,7 @@ async def get_node_documents(node_id: str, user_id: str = Depends(get_current_us
 
 
 @router.get("/{doc_id}/summary")
-async def get_document_summary(doc_id: str, user_id: str = Depends(get_current_user)):
+def get_document_summary(doc_id: str, user_id: str = Depends(get_current_user)):
     """获取文档摘要信息。"""
     try:
         return DocumentService().get_summary(user_id, doc_id)
@@ -649,7 +657,7 @@ async def get_document_summary(doc_id: str, user_id: str = Depends(get_current_u
 
 
 @router.post("/{doc_id}/add_node")
-async def add_node_to_document(
+def add_node_to_document(
     doc_id: str,
     node_id: str = Body(..., embed=True),
     user_id: str = Depends(get_current_user),

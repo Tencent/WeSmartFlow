@@ -108,6 +108,14 @@ def _make_catalog() -> Dict[str, Callable[[Dict[str, Any]], Any]]:
             session_id=c["session_id"],
         )
 
+    def generate_micro_video(c):
+        from agents.tools.generate_micro_video import GenerateMicroVideoTool
+
+        return GenerateMicroVideoTool(
+            user_id=c["user_id"],
+            session_id=c.get("session_id", ""),
+        )
+
     def smart_search(c):
         from services.search_factory import get_search_client
         from services.smart_search import SmartSearchTool
@@ -188,6 +196,7 @@ def _make_catalog() -> Dict[str, Callable[[Dict[str, Any]], Any]]:
         "kg_record_observation": kg_record_observation,
         "generate_html_card": generate_html_card,
         "generate_viz": generate_viz,
+        "generate_micro_video": generate_micro_video,
         "smart_search": smart_search,
         "tavily": tavily,
         "arxiv": arxiv,
@@ -219,6 +228,7 @@ _TOOL_HOOK_NEEDS: Dict[str, str] = {
     "create_quiz": "result",
     "generate_html_card": "result",
     "generate_viz": "result",
+    "generate_micro_video": "result",
 }
 
 

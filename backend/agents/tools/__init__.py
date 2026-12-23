@@ -10,6 +10,7 @@ from .update_mastery import UpdateMasteryTool
 from .create_quiz import CreateQuizTool
 from .generate_card import GenerateCardTool
 from .generate_html_card import GenerateHtmlCardTool
+from .generate_micro_video import GenerateMicroVideoTool
 from .generate_viz import GenerateInteractiveVizTool
 from .kg_tools import (
     KGProposeMissingConceptTool,
@@ -37,6 +38,7 @@ __all__ = [
     "CreateQuizTool",
     "GenerateCardTool",
     "GenerateHtmlCardTool",
+    "GenerateMicroVideoTool",
     "GenerateInteractiveVizTool",
     "KGSearchTool",
     "KGResolveTool",

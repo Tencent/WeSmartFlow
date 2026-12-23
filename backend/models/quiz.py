@@ -27,12 +27,14 @@ class QuizSchema(BaseSchema):
     options: Optional[list[str]]
     correct_answer: str
     explanation: str
+    hint: str = Field(default="", description="不剧透答案的思路点拨")
     difficulty: str = Field(default="medium", description="easy / medium / hard")
     source: str = Field(default="llm", description="llm / exercises_md / manual")
     # ── 作答状态（来自 quizzes）──
     user_answer: Optional[str]
     is_correct: Optional[bool]
     score: Optional[float]
+    comment: str = Field(default="", description="主观题 AI 个性化评语")
     answered_at: Optional[datetime]
     created_at: datetime
 
@@ -49,4 +51,7 @@ class QuizResult(BaseSchema):
     score: float
     correct_answer: str
     explanation: str
+    comment: str = ""
+    correct_index: Optional[int] = None
     mastery_delta: float = Field(description="该节点掌握度变化量")
+    new_mastery: Optional[float] = None

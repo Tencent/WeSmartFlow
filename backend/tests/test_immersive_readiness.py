@@ -1324,5 +1324,30 @@ class ImmersiveSuggestionsTests(unittest.TestCase):
         self.assertGreaterEqual(len(result["suggestions"]), 8)
 
 
+class SessionHistoryTests(unittest.TestCase):
+    """回归：正在规划大纲的沉浸式课程切到后台后，历史里也要能看到。"""
+
+    def _list(self, workspace, stage, is_live):
+        from repositories import session_repo
+        from repositories.session_repo import SessionRepository
+
+        row = SimpleNamespace(
+            id="s1", title="[AI课程] 线性代数", message_count=0, files=[]
+        )
+        repo = SessionRepository.__new__(SessionRepository)
+        repo._fetchall = lambda *_a, **_k: [row]
+        repo._read_workspace = lambda _sid: {"workspace": workspace, "stage": stage}
+        with patch.object(session_repo, "_row_to_schema", lambda r: r):
+            return repo.get_all("u1", is_live=is_live)
+
+    def test_planning_session_visible_only_while_job_is_live(self):
+        ws = {"generation_status": "running", "chapters": []}
+        self.assertEqual(len(self._list(ws, "planning", lambda _sid: True)), 1)
+        self.assertEqual(self._list(ws, "planning", lambda _sid: False), [])
+        self.assertEqual(self._list(ws, "planning", None), [])
+        failed = {"generation_status": "", "chapters": []}
+        self.assertEqual(self._list(failed, "failed", lambda _sid: True), [])
+
+
 if __name__ == "__main__":
     unittest.main()

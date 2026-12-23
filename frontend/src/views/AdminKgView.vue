@@ -917,7 +917,7 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 10px 20px;
   background: var(--bg-card, #ffffff);
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border, #e2e8f0);
   flex-shrink: 0;
   z-index: 10;
   gap: 12px;
@@ -951,8 +951,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--bg-input, #f1f5f9);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-base, #f1f5f9);
+  border: 1px solid var(--border, #e2e8f0);
   border-radius: 6px;
   padding: 5px 10px;
   width: 220px;
@@ -961,8 +961,8 @@ onUnmounted(() => {
     background 0.15s;
 }
 .search-bar.focused {
-  border-color: #6366f1;
-  background: var(--bg-card, #fff);
+  border-color: var(--brand, #6366f1);
+  background: var(--bg-hover, var(--bg-card));
 }
 .search-bar svg {
   color: var(--text-secondary, #64748b);
@@ -978,13 +978,13 @@ onUnmounted(() => {
   min-width: 0;
 }
 .search-bar input::placeholder {
-  color: var(--text-tertiary, #94a3b8);
+  color: var(--text-muted, #94a3b8);
 }
 
 /* 学科筛选 */
 .sort-select {
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-base, #fff);
+  border: 1px solid var(--border, #e2e8f0);
   border-radius: 6px;
   padding: 5px 28px 5px 10px;
   font-size: 13px;
@@ -1002,8 +1002,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-base, #fff);
+  border: 1px solid var(--border, #e2e8f0);
   border-radius: 6px;
   padding: 5px 10px;
   font-size: 13px;
@@ -1013,9 +1013,9 @@ onUnmounted(() => {
   transition: all 0.15s;
 }
 .checkbox-pill.active {
-  background: #eef2ff;
-  border-color: #6366f1;
-  color: #4f46e5;
+  background: var(--brand-dim, #eef2ff);
+  border-color: var(--brand, #6366f1);
+  color: var(--brand-light, #4f46e5);
 }
 .checkbox-pill input {
   margin: 0;

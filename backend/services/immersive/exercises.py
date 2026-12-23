@@ -335,8 +335,15 @@ def get_exercises_for_chapter(
     # 权属校验
     repo = SessionRepository()
     session = repo.get_by_id(session_id)
-    if not session or session.user_id != user_id:
+    if not session:
         raise ValueError("会话不存在或无权访问")
+    is_owner = session.user_id == user_id
+    if not is_owner:
+        # 已发布的每日课程：所有用户可读习题
+        from services.daily_courses.access import can_read_session
+
+        if not can_read_session(session.user_id, session_id, user_id):
+            raise ValueError("会话不存在或无权访问")
 
     path = _find_exercises_path(session_id, chapter_id)
     if not path or not path.exists():
@@ -353,7 +360,8 @@ def get_exercises_for_chapter(
     # 顺带把本章习题沉淀进题库，使做题模块能复用这些题（幂等，重复题干会被忽略）。
     # 失败不影响本接口返回。
     try:
-        if questions and session.node_ids_covered:
+        # 知识节点归属课程所有者，只为所有者沉淀题库
+        if is_owner and questions and session.node_ids_covered:
             import_questions_to_bank(user_id, session.node_ids_covered, questions)
     except Exception:  # pylint: disable=broad-except
         logger.warning("习题沉淀进题库失败，不影响习题返回", exc_info=True)

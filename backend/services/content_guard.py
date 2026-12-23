@@ -30,6 +30,7 @@
     clean_text = await guard.check_output(llm_output)
 """
 
+import asyncio
 import os
 import re
 import json
@@ -41,6 +42,15 @@ from dataclasses import dataclass, field
 from utils.log_safe import safe_log
 
 logger = logging.getLogger(__name__)
+
+
+def _moderation_timeout() -> float:
+    """LLM 审核单次调用总时限（秒），CONTENT_GUARD_LLM_TIMEOUT 可覆盖，默认 12。"""
+    try:
+        value = float(os.getenv("CONTENT_GUARD_LLM_TIMEOUT", "12"))
+    except ValueError:
+        value = 12.0
+    return value if value > 0 else 12.0
 
 
 # ---------------------------------------------------------------------------
@@ -126,6 +136,7 @@ class ContentGuard:
         CONTENT_RULES_PATH:         规则文件路径（默认 config/content_rules.yaml）
         CONTENT_GUARD_LLM_ENABLED:  是否启用 LLM 语义审核（默认 true，需先启用 CONTENT_GUARD）
         CONTENT_GUARD_LLM_MODEL:    语义审核使用的模型（可选，默认用系统配置的模型）
+        CONTENT_GUARD_LLM_TIMEOUT:  语义审核单次调用总时限秒数（可选，默认 12，超时放行）
     """
 
     _enabled: bool = field(init=False, default=False)
@@ -455,6 +466,16 @@ class ContentGuard:
             with_quota=False,
             is_system=True,
             scene="moderation",
+            # 审核在主流程之前同步执行：短超时、不重试，上游异常时快速降级放行
+            timeout=max(1, int(_moderation_timeout())),
+            max_retries=0,
+        )
+
+    async def _moderation_think(self, llm, messages):
+        """带总时限的审核调用；超时抛 asyncio.TimeoutError，由调用方降级。"""
+        return await asyncio.wait_for(
+            llm.async_think(messages, config={"temperature": 0, "max_tokens": 200}),
+            timeout=_moderation_timeout(),
         )
 
     async def _check_llm_input(self, text: str) -> GuardResult:
@@ -476,10 +497,7 @@ class ContentGuard:
             messages = [
                 {"role": "user", "content": prompt},
             ]
-            response = await llm.async_think(
-                messages,
-                config={"temperature": 0, "max_tokens": 200},
-            )
+            response = await self._moderation_think(llm, messages)
 
             if response.is_error:
                 # LLM 调用失败 — 检查是否是安全拒绝
@@ -509,6 +527,9 @@ class ContentGuard:
 
             return self._parse_moderation_response(content, layer=3)
 
+        except asyncio.TimeoutError:
+            logger.warning("LLM 输入审核超时（%.0fs），降级放行", _moderation_timeout())
+            return GuardResult(is_safe=True)
         except Exception as e:
             logger.warning("LLM 输入审核异常: %s", e)
             return GuardResult(is_safe=True)  # 优雅降级
@@ -558,10 +579,7 @@ class ContentGuard:
             messages = [
                 {"role": "user", "content": prompt},
             ]
-            response = await llm.async_think(
-                messages,
-                config={"temperature": 0, "max_tokens": 200},
-            )
+            response = await self._moderation_think(llm, messages)
 
             if response.is_error:
                 error_content = str(response.content).lower()
@@ -588,6 +606,9 @@ class ContentGuard:
 
             return self._parse_moderation_response(content, layer=3)
 
+        except asyncio.TimeoutError:
+            logger.warning("LLM 输出审核超时（%.0fs），降级放行", _moderation_timeout())
+            return GuardResult(is_safe=True)
         except Exception as e:
             logger.warning("LLM 输出审核异常: %s", e)
             return GuardResult(is_safe=True)

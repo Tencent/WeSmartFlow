@@ -1,5 +1,10 @@
 <template>
-  <div ref="rootRef" class="html-card-root" :class="{ 'is-compact': compact }">
+  <div
+    ref="rootRef"
+    class="html-card-root"
+    :class="{ 'is-compact': compact, 'is-auto-height': autoHeight }"
+    :style="rootStyle"
+  >
     <!-- 加载中 -->
     <div v-if="loading" class="html-card-loading">
       <div class="html-card-spinner"></div>
@@ -206,6 +211,8 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
   /** 传入当前会话 ID，用于「问AI」功能；不传则不显示气泡 */
   sessionId: { type: String, default: "" },
+  /** 高度跟随卡片内容（用于长页面逐张阅读）；默认撑满父容器，需父级给定高度 */
+  autoHeight: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["loaded", "error"]);
@@ -227,6 +234,26 @@ const userZoomPct = ref(100);
 const compact = computed(() => props.compact || props.showHeader === false);
 const showZoomControls = computed(() => !compact.value);
 const effectiveScale = computed(() => scale.value * (userZoomPct.value / 100));
+const rootStyle = computed(() => {
+  if (!props.autoHeight) return undefined;
+  if (!sizeReady.value || error.value) return { height: "320px" };
+  return { height: `${Math.ceil(naturalH.value * effectiveScale.value)}px` };
+});
+
+function scrollParent(el) {
+  let node = el?.parentElement;
+  while (node && node !== document.body) {
+    const { overflowY } = getComputedStyle(node);
+    if (
+      /(auto|scroll|overlay)/.test(overflowY) &&
+      node.scrollHeight > node.clientHeight
+    ) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return document.scrollingElement || document.documentElement;
+}
 
 // ── 选中文本气泡 ──────────────────────────────────────────────────
 const selectionBubble = ref({ visible: false, x: 0, y: 0, text: "" });
@@ -380,6 +407,14 @@ function handleMessage(event) {
 
   // iframe 内禁用自带滚动条，滚轮统一转给外层视口，避免出现内外两个纵向滚动条。
   if (msg?.type === "html_card_wheel") {
+    if (props.autoHeight) {
+      // 卡片已完整展开，滚轮交给页面滚动
+      scrollParent(rootRef.value)?.scrollBy({
+        left: msg.deltaX || 0,
+        top: msg.deltaY || 0,
+      });
+      return;
+    }
     const viewport = viewportRef.value;
     if (!viewport || compact.value) return;
     viewport.scrollBy({ left: msg.deltaX || 0, top: msg.deltaY || 0 });
@@ -668,7 +703,8 @@ defineExpose({ reload: load });
   background: transparent;
 }
 
-.html-card-root.is-compact .html-card-viewport {
+.html-card-root.is-compact .html-card-viewport,
+.html-card-root.is-auto-height .html-card-viewport {
   inset: 0;
   overflow: hidden;
   scrollbar-gutter: auto;

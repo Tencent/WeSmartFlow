@@ -35,6 +35,7 @@ class AgentFinishReason(Enum):
     ERROR = "error"  # 运行时错误
     CANCELLED = "cancelled"  # 调用方主动取消
     BUDGET = "budget"  # 超出运行预算（token / 成本 / 时限）
+    STUCK = "stuck"  # 反复同样失败，被循环保护停止
 
 
 # ============================================================

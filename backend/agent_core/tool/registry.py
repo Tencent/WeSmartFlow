@@ -363,6 +363,25 @@ class ToolRegistry:
             logger.exception("工具 %s 执行失败", name)
             return f"Error: 工具 {name} 执行失败: {e}" + _HINT
 
+    def _repeat_note(self, name, params) -> str:
+        """Count failures of byte-identical calls; resending one cannot succeed."""
+        import json as _json
+
+        try:
+            key = name + _json.dumps(
+                params, sort_keys=True, ensure_ascii=False, default=str
+            )
+        except (TypeError, ValueError):
+            return ""
+        counts = self.__dict__.setdefault("_failed_calls", {})
+        counts[key] = counts.get(key, 0) + 1
+        if counts[key] < 2:
+            return ""
+        return (
+            f" [This exact {name} call has now failed {counts[key]} times with identical arguments. "
+            "Sending it again will fail the same way: change the arguments or do something else.]"
+        )
+
     async def async_stream_execute(
         self,
         tc_id: str,
@@ -416,6 +435,12 @@ class ToolRegistry:
                 type(params).__name__,
                 params,
             )
+            if not isinstance(params, dict):
+                # e.g. a JSON array of several calls' arguments in one call
+                raise ValueError(
+                    f"arguments for {name} must be one JSON object, got {type(params).__name__}; "
+                    f"make one {name} call per item"
+                )
             casted = tool.cast_params(params)
 
             # 执行前 hook
@@ -430,6 +455,23 @@ class ToolRegistry:
                 last_chunk = chunk
 
             result = last_chunk if last_chunk is not None else ""
+            # Tools that report failure as {"ok": false, ...} also get the
+            # identical-repeat notice.
+            if (
+                isinstance(result, str)
+                and result.startswith("{")
+                and '"ok": false' in result
+            ):
+                note = self._repeat_note(name, params)
+                if note:
+                    try:
+                        import json as _json
+
+                        data = _json.loads(result)
+                        data["repeat_notice"] = note.strip(" []")
+                        result = _json.dumps(data, ensure_ascii=False)
+                    except ValueError:
+                        pass
 
             # 触发结果 hook；hook 产出的业务事件由此并入事件流
             for event in await self._await_result_events(name, casted, result, index):
@@ -452,7 +494,7 @@ class ToolRegistry:
                 tool_name=name,
                 arguments=params,
                 step=step,
-                result=f"Error: {e}" + _HINT,
+                result=f"Error: {e}" + self._repeat_note(name, params) + _HINT,
                 index=index,
             )
         except AgentRunError:
@@ -466,7 +508,9 @@ class ToolRegistry:
                 tool_name=name,
                 arguments=params,
                 step=step,
-                result=f"Error: 工具 {name} 执行失败: {e}" + _HINT,
+                result=f"Error: 工具 {name} 执行失败: {e}"
+                + self._repeat_note(name, params)
+                + _HINT,
                 index=index,
             )
 

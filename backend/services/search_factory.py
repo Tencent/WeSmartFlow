@@ -80,6 +80,21 @@ def _attach_hooks(
     return client
 
 
+def is_search_configured(user_id: str) -> bool:
+    """联网搜索是否可用：用户自配 Key，或部署方在环境变量里配置了平台 Key。
+
+    ``/api/settings/features`` 与各调用方共用本判定，不要各自读环境变量。
+    """
+    try:
+        from database import get_setting
+
+        if (get_setting(user_id, "tavily_api_key") or "").strip():
+            return True
+    except Exception:  # pylint: disable=broad-except
+        logger.warning("搜索配置读取失败，回退环境变量", exc_info=True)
+    return bool(os.getenv("TAVILY_API_KEY", "").strip())
+
+
 def get_search_client(
     user_id: str,
     *,
@@ -118,4 +133,4 @@ def get_search_client(
     return _attach_hooks(client, user_id=user_id, scene=scene, with_quota=with_quota)
 
 
-__all__ = ["get_search_client"]
+__all__ = ["get_search_client", "is_search_configured"]

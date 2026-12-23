@@ -37,27 +37,43 @@ class SearchNodesTool(BaseTool):
         self._user_id = user_id
 
     def run(self, query: str = "", limit: int = 5, **kwargs) -> str:
+        from services.mastery_state import (
+            classify_node_mastery,
+            fetch_assessed_node_ids,
+            format_node_mastery_label,
+        )
+
         with get_db() as conn:
             cursor = conn.execute(
                 """
-                SELECT id, title, description, mastery_level, due_date
+                SELECT id, title, description, mastery_level, repetitions, last_review_at, due_date
                 FROM nodes
                 WHERE user_id=? AND (title LIKE ? OR description LIKE ?)
-                ORDER BY mastery_level ASC
+                ORDER BY updated_at DESC
                 LIMIT ?
                 """,
-                (self._user_id, f"%{query}%", f"%{query}%", limit),
+                (self._user_id, f"%{query}%", f"%{query}%", max(limit * 2, limit)),
             )
-            rows = cursor.fetchall()
+            rows = [dict(r) for r in cursor.fetchall()]
         if not rows:
             return f"未找到与「{query}」相关的知识节点。"
 
+        assessed_ids = fetch_assessed_node_ids(self._user_id)
+        order = {"verified_weak": 0, "learning": 1, "unassessed": 2, "mastered": 3}
+        rows.sort(
+            key=lambda r: (
+                order.get(classify_node_mastery(r, assessed_node_ids=assessed_ids), 2),
+                float(r.get("mastery_level") or 0.0),
+            )
+        )
         result = []
-        for r in rows:
-            mastery_pct = int(dict(r).get("mastery_level", 0) * 100)
-            due = f"（下次复习：{r['due_date']}）" if r["due_date"] else ""
+        for r in rows[:limit]:
+            status_label = format_node_mastery_label(
+                r, assessed_node_ids=assessed_ids, for_agent=True
+            )
+            due = f"（下次复习：{r['due_date']}）" if r.get("due_date") else ""
             result.append(
-                f"- [{r['id']}] **{r['title']}**：{r['description'][:80]}  "
-                f"掌握度 {mastery_pct}%{due}"
+                f"- [{r['id']}] **{r['title']}**：{(r.get('description') or '')[:80]}  "
+                f"状态：{status_label}{due}"
             )
         return "\n".join(result)

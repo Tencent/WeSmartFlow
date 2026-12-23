@@ -549,10 +549,15 @@ class ProfileOverviewRepository(BaseRepository):
         )
 
     def build_source_snapshot(self, user_id: str) -> dict[str, Any]:
-        """把知识图谱、会话、学习日志聚合为画像侧统一快照。"""
+        """把知识图谱、会话、学习日志聚合为画像侧统一快照（严格区分实测薄弱 vs 仅探索未测验）。"""
+        from services.mastery_state import (
+            classify_node_mastery,
+            fetch_assessed_node_ids,
+        )
+
         node_rows = self._fetchall(
             """
-            SELECT title, tags, mastery_level, due_date, last_review_at, updated_at
+            SELECT id, title, tags, mastery_level, repetitions, due_date, last_review_at, updated_at
             FROM nodes WHERE user_id=? ORDER BY updated_at DESC LIMIT 200
             """,
             (user_id,),
@@ -572,13 +577,31 @@ class ProfileOverviewRepository(BaseRepository):
             (user_id,),
         )
 
-        levels = [float(r.get("mastery_level") or 0.0) for r in node_rows]
+        assessed_ids = fetch_assessed_node_ids(user_id)
         total_nodes = len(node_rows)
-        mastered_nodes = sum(1 for v in levels if v >= 0.8)
-        weak_nodes = [
-            r for r in node_rows if float(r.get("mastery_level") or 0.0) < 0.34
-        ]
-        avg_mastery = round(sum(levels) / total_nodes, 3) if total_nodes else 0.0
+        mastered_rows: list[dict[str, Any]] = []
+        verified_weak_rows: list[dict[str, Any]] = []
+        unassessed_rows: list[dict[str, Any]] = []
+        assessed_levels: list[float] = []
+
+        for r in node_rows:
+            state = classify_node_mastery(r, assessed_node_ids=assessed_ids)
+            lvl = float(r.get("mastery_level") or 0.0)
+            if state == "mastered":
+                mastered_rows.append(r)
+                assessed_levels.append(lvl)
+            elif state == "verified_weak":
+                verified_weak_rows.append(r)
+                assessed_levels.append(lvl)
+            elif state == "learning":
+                assessed_levels.append(lvl)
+            else:
+                unassessed_rows.append(r)
+
+        assessed_count = len(assessed_levels)
+        avg_mastery = (
+            round(sum(assessed_levels) / assessed_count, 3) if assessed_count else None
+        )
 
         tag_counts: dict[str, int] = {}
         for row in node_rows:
@@ -595,6 +618,7 @@ class ProfileOverviewRepository(BaseRepository):
             topic = (
                 (row.get("topic") or row.get("title") or "")
                 .replace("[AI课程]", "")
+                .replace("[AI视频]", "")
                 .strip()
             )
             if topic and topic not in recent_topics:
@@ -603,8 +627,11 @@ class ProfileOverviewRepository(BaseRepository):
         return {
             "knowledge": {
                 "total_nodes": total_nodes,
-                "mastered_nodes": mastered_nodes,
-                "weak_nodes": len(weak_nodes),
+                "assessed_nodes": assessed_count,
+                "mastered_nodes": len(mastered_rows),
+                "weak_nodes": len(verified_weak_rows),
+                "verified_weak_nodes": len(verified_weak_rows),
+                "unassessed_nodes": len(unassessed_rows),
                 "average_mastery": avg_mastery,
                 "top_tags": top_tags,
                 "recent_weak_nodes": [
@@ -613,7 +640,17 @@ class ProfileOverviewRepository(BaseRepository):
                         "mastery_level": float(r.get("mastery_level") or 0.0),
                     }
                     for r in sorted(
-                        weak_nodes,
+                        verified_weak_rows,
+                        key=lambda x: x.get("updated_at") or "",
+                        reverse=True,
+                    )[:6]
+                ],
+                "recent_unassessed_nodes": [
+                    {
+                        "title": r.get("title", ""),
+                    }
+                    for r in sorted(
+                        unassessed_rows,
                         key=lambda x: x.get("updated_at") or "",
                         reverse=True,
                     )[:6]
@@ -624,11 +661,7 @@ class ProfileOverviewRepository(BaseRepository):
                         "mastery_level": float(r.get("mastery_level") or 0.0),
                     }
                     for r in sorted(
-                        [
-                            r
-                            for r in node_rows
-                            if float(r.get("mastery_level") or 0.0) >= 0.8
-                        ],
+                        mastered_rows,
                         key=lambda x: x.get("updated_at") or "",
                         reverse=True,
                     )[:6]

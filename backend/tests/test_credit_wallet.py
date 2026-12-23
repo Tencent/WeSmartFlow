@@ -68,6 +68,17 @@ class WalletTests(unittest.TestCase):
         self.assertEqual(len(self.entries("signup")), 1)
         self.assertEqual(len(self.entries("monthly")), 1)
 
+    def test_overview_lists_only_credits_not_api_usage(self):
+        """逐笔 API 消费由消耗分析展示；钱包流水只列入账，消费再多也挤不掉入账记录。"""
+        wallet.balance("a")
+        for i in range(40):
+            self.spend("a", 1_000, event_id=f"e{i}")
+        result = wallet.overview("a")
+        kinds = {e["kind"] for e in result["transactions"]}
+        self.assertNotIn("usage", kinds)
+        self.assertIn("signup", kinds)
+        self.assertEqual(result["balance"], 5_000_000 - 40_000)
+
     def test_monthly_cap_and_catchup(self):
         wallet.balance("a", at(1))
         self.spend("a", 400_000, now=at(1))

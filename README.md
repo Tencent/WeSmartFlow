@@ -2,17 +2,18 @@
 
 # WeSmartFlow
 
-**让 AI 陪你理解、尝试、记住，也陪你走进知识发生的现场。**
+**让 AI 陪你理解、尝试、记住，也把抽象知识变成看得见的 2D/3D 动态世界。**
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?style=flat-square&logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
 
 WeSmartFlow 是一个开源的 Agent-native 自适应学习框架。<br/>
-它会理解学习目标、组织学习路径、陪你练习，并把每一次进步留在个人知识大脑里。
+它不仅能 1 对 1 辅导与规划路径，还能通过 **Python 沙箱验算 + 确定性 2D/3D 视频引擎** 实时生成可修改的教学动画，并结合 **SM-2 刷题与个人知识大脑** 形成长期记忆闭环。
 
-[在线体验](http://wesmartflow.cn) · [探索模式](#3-主题探索走进一个为知识设计的世界) · [快速开始](#-快速开始) · [发布课程](#发布你的课程) · [English](./README_EN.md)
+[在线体验](http://wesmartflow.cn) · [2D/3D 视频学习 × Code2Video](#code2video) · [精品成片示例](#films) · [发现与互动世界](#3-发现广场精品专题每日热点与互动世界) · [快速开始](#-快速开始) · [English](./README_EN.md)
 
 **🎁 使用 GitHub 或邮箱注册即赠 500 万积分，[为项目点亮 Star](https://github.com/Tencent/WeSmartFlow) 并完成验证，再领 500 万积分**
 
@@ -22,181 +23,173 @@ WeSmartFlow 是一个开源的 Agent-native 自适应学习框架。<br/>
 
 ## 📮 Updates
 
-> 这里会长期记录 WeSmartFlow 的重要变化，并按时间倒序持续更新。
+> 这里长期记录 WeSmartFlow 的重要里程碑，按时间倒序更新。
+
+### 2026.12 · 2D/3D 确定性视频学习全面开放、全端体验打磨与 SM-2 记忆闭环
+
+- **个性化视频学习正式面向用户开放**：集成进「学习」空间与独立工作台，支持 **15 秒极速微动画**（对话内嵌边聊边看）、**精讲快片（45–65s）** 与 **长镜头精讲片（100–120s，推荐）** 并发制作，结合学习画像因材施教编剧，支持逐镜局部修改、**点击镜头同步时间轴暂停追问 AI 助教**与断点续跑。
+- **真 3D 升维引擎 + Python 沙箱预验算**：底层渲染引擎 [`canvas_host.js`](./backend/services/explainer_video/lab/director/render/canvas_host.js) 新增原生右手深度排序 3D 渲染（`A.scene3d`、2D→3D 升维、`S.revolve`、`S.surface` 奇点软截断）与 2D 连续标量场热图（`A.heatmap`），完成高中/大学 30 个典型数理与物理模型全量回归验证；定量题材由 **Stage 0 / 0.5 Python 沙箱**先用 `assert` 锁死坐标与数值再注入全片，配合程序防重叠门禁拦截越界与遮挡。下方 [成片示例](#films) 已更新为最新 2D/3D 实拍标杆。
+- **四栏极简架构、深浅双主题与全链路交互打磨**：主导航精简为 **学习 / 发现 / 知识大脑 / 资料库** 4 大主空间；「发现」整合 **精品专题**（LLM 技术演进、AI 里的数学、每日一题、量化绿皮书动态题解）、**每日热点**与**互动世界**；同步完成官网首页升级（含「每日一题」动态视频试看与 4 模式展示）、全端与管理后台深浅双主题适配、3D 知识大脑体积星团重构、资料库讲解视频内嵌播放与类型筛选，以及对话裸数学上下标排版与答题气泡精简。
+- **SM-2 智能刷题闭环与跨用户安全加固**：支持按掌握度自适应难度、后台 0 秒预取下一题、SM-2「今日智能复习」连刷、「错题本」零等待重做与自动毕业及「带这题问 AI 导师」闭环；修复画像“从未测验 ≠ 薄弱”的语义混淆，并加固 `POST /api/backup/import` 的跨用户所有权隔离校验。
+
+### 2026.11 · 每日课程讲解视频、会讲东西的卡片配图
+
+- **每日课程自动出讲解视频**：当天完成知识卡片的主题自动排队生成讲解视频，配备管理后台「制作记录」「完整审核包」与「断点续跑」。
+- **知识卡片配图升级**：函数图像、几何与带数值图表交给程序作图工具计算，告别“看起来对、数是错的”配图。
 
 ### 2026.08.31 · 免费体验计划开启
 
-使用 **GitHub 或邮箱注册**，即可获得 **500 万免费积分**，用于体验自由辅导、沉浸课程、知识大脑与探索模式。为 WeSmartFlow 的 [GitHub 仓库点亮 Star](https://github.com/Tencent/WeSmartFlow)，并使用绑定的 GitHub 账号完成验证后，还可额外领取 **500 万积分**，合计 **1000 万积分**；每个用户账号及 GitHub 账号仅可领取一次 Star 奖励。
+使用 **GitHub 或邮箱注册**，即可获得 **500 万免费积分**；为 [WeSmartFlow GitHub 仓库点亮 Star](https://github.com/Tencent/WeSmartFlow) 并在设置页完成验证，可额外领取 **500 万积分**（合计 1000 万积分）。次月起每月自动补充最多 **100 万积分**至 500 万余额。
 
-次月起，每月补充最多 **100 万积分**，补至 **500 万积分**余额；余额达到或超过 500 万时不再补充。实际可用时间会随所选模型、学习频率和单次内容长度有所不同。
+---
 
-**领取方式：** 前往 [wesmartflow.cn](http://wesmartflow.cn) 注册并登录，获得注册积分 → [点亮 Star](https://github.com/Tencent/WeSmartFlow) → 在设置页的「我的积分」中点击「绑定 GitHub 并领取」或「验证并领取」，完成验证后获得额外奖励。
+<a id="code2video"></a>
 
-### 2026.08 · 探索模式升级：学习不再只发生在聊天框里
+## 🎬 2D/3D 视频学习 × 可修改的 Code2Video
 
-我们重新设计了 **探索模式**。
+> **不止于“文字回答”，也不是黑盒像素幻觉。** 每一镜都是可读、可验算、可修改的 JavaScript / Canvas 源码，既面向用户按需生成个性化教学片，也驱动平台每日精品专题与热点视频。
 
-现在，你可以从英语、科学、数学和历史出发，进入拥有角色、规则与任务的学习世界。连续故事、地图探索、实验模拟、动手游戏、历史推演、声音与动画，都可以成为课程的一部分。[查看探索主题](#3-主题探索走进一个为知识设计的世界)。
+### 我们与通用 LLM / 生成式视频的本质区别
+
+普通大模型讲复杂数理和算法只能输出文字或静态图，Sora 类生成式视频则经常把公式和几何画错、改一个数字就得重抽整段。在 WeSmartFlow 中，每一镜由 **Python 沙箱先算准数学/物理事实**，再写成 Canvas 2D/3D 源码由 Chromium 逐帧渲染，文字碰撞、容器越界与数值全部走**确定性程序门禁 + 视觉审片**；剧本、源码、关键帧与审片意见完整落盘，哪一镜不满意只返修那一镜。
+
+| 维度 | 通用文本 LLM | 黑盒生成式视频 | WeSmartFlow Code2Video |
+|---|---|---|---|
+| **最小单元** | 文字 / 静态图 | 不可编辑的像素流 | **一镜 = 一段可改的 2D/3D 源码** |
+| **数理正确性** | 易跳步、缺少动态直觉 | 易出现公式乱码、几何幻觉 | **Python 沙箱 `assert` 预验算，坐标与公式全片唯一事实源** |
+| **局部修改** | 重新回答 | 重新生成整段 | **直接改单镜源码，只重渲该镜头** |
+| **质量校验** | 无画面校验 | 肉眼抽检 | **卡片叠框 / 越界 / 对比度走确定性程序断言 + 视觉模型审片** |
+| **学习闭环** | 聊完即走 | 单向观看 | **按画像因材施教 + 暂停带画面追问 AI 导师 + 关联刷题与图谱** |
+
+### 技术流水线
+
+![WeSmartFlow 的 Code2Video 工作流](assets/architecture/code2video-pipeline.jpg)
+
+| 阶段 | 做什么 | 关键设计 |
+|---|---|---|
+| **Stage 0 / 0.5 事实建模** | 解题推演（`problem`）或数理/物理 Python 沙箱预验算（`concept`） | 三段式智能门控（强定量必算 / 纯定性 0 开销跳过 / 自然现象语义兜底），用代码 `assert` 锁死精确坐标、轨迹与答案 |
+| **编剧与多镜并发渲染** | 结合用户知识大脑画像编剧 → 并发编写 Canvas 2D/3D 源码 → Chromium 渲染 | 支持原生深度排序 3D（`A.scene3d`）、2D→3D 升维、标量场热图（`A.heatmap`）与 Apple Keynote/Linear 现代排版 |
+| **程序门禁与视觉审片** | 几何/布局程序断言 + 视觉模型逐帧看图审片 | 精准拦截 `card_overlap`、容器溢出、压线与过渡态错帧，未通过仅定向返修该镜头 |
+| **整片合成与追问闭环** | 自动配音、谐波配乐、WeSmartFlow 品牌片头片尾、中英双语字幕导出 | 前端支持逐镜实时进度、草稿逐镜修改确认、断点续跑，以及任意镜头**暂停追问 AI 助教** |
+
+> 完整实现见 [`backend/services/video_learning/`](./backend/services/video_learning/) 与 [`backend/services/explainer_video/lab/director/`](./backend/services/explainer_video/lab/director/)。
+
+<a id="films"></a>
+
+### 精品成片示例（2026.12 实拍更新）
+
+#### 1. 真 3D 与 2D→3D 升维标杆（约 90–100 秒，Python 预验算 + 中英双语字幕，点击封面播放）
+
+<p align="center">
+  <a href="assets/videos/showcase/euler-helix-3d.mp4"><img src="assets/videos/showcase/euler-helix-3d.jpg" width="24%" alt="欧拉公式三维螺旋升维" /></a>
+  <a href="assets/videos/showcase/gyro-precession-3d.mp4"><img src="assets/videos/showcase/gyro-precession-3d.jpg" width="24%" alt="刚体进动与陀螺角动量圆锥" /></a>
+  <a href="assets/videos/showcase/dipole-potential-3d.mp4"><img src="assets/videos/showcase/dipole-potential-3d.jpg" width="24%" alt="电偶极子与 3D 电势漏斗" /></a>
+  <a href="assets/videos/showcase/minkowski-lightcone-3d.mp4"><img src="assets/videos/showcase/minkowski-lightcone-3d.jpg" width="24%" alt="狭义相对论与 3D 时空光锥" /></a>
+</p>
+<p align="center"><sub>欧拉公式三维螺旋升维 · 刚体进动与陀螺角动量圆锥 · 电偶极子与 3D 电势漏斗 · 狭义相对论与 3D 时空光锥</sub></p>
+
+#### 2. 前沿 LLM 技术报告、量化绿皮书题解与经典 2D 原理（约 70–100 秒，点击封面播放）
+
+<p align="center">
+  <a href="assets/videos/showcase/deepseek-v3-mla.mp4"><img src="assets/videos/showcase/deepseek-v3-mla.jpg" width="24%" alt="DeepSeek-V3 MLA 多头潜在注意力" /></a>
+  <a href="assets/videos/showcase/deepseek-r1-grpo.mp4"><img src="assets/videos/showcase/deepseek-r1-grpo.jpg" width="24%" alt="DeepSeek-R1 GRPO 组相对策略优化" /></a>
+  <a href="assets/videos/showcase/secretary-problem-37.mp4"><img src="assets/videos/showcase/secretary-problem-37.jpg" width="24%" alt="秘书问题 37% 最优停止法则" /></a>
+  <a href="assets/videos/showcase/eigen-det-2d.mp4"><img src="assets/videos/showcase/eigen-det-2d.jpg" width="24%" alt="线性变换、行列式面积与特征向量" /></a>
+</p>
+<p align="center"><sub>DeepSeek-V3 MLA 注意力机制 · DeepSeek-R1 GRPO 强化学习 · 秘书问题 37% 最优停止 · 线性变换与行列式面积</sub></p>
+
+> 以上全部成片与封面均位于 [`assets/videos/showcase/`](./assets/videos/showcase/)（MP4 通过 Git LFS 管理，克隆后请执行 `git lfs pull` 获取完整视频文件）。
+
+---
 
 ## 🌱 为什么做 WeSmartFlow
 
-真正的学习，很少是一问一答。
+在知识越来越廉价的 AI 时代，稀缺的不是“答案”，而是**极低的认知门槛（一眼看懂）**和**真正长期学会（测过、记住、融会贯通）**。
 
-它有好奇、卡住、试错和遗忘，也有某个瞬间突然想通。一个好的学习伙伴，会知道你已经理解了什么、哪里仍然模糊、下一步适合做什么，以及哪些知识需要在以后重新遇见。
+WeSmartFlow 围绕真实学习过程构建了四个极简主空间：
 
-WeSmartFlow 围绕这段过程提供五种能力：
+- **学习（`/chat`）**：1 对 1 AI 导师，按需调用知识卡片、EduViz 交互实验、15 秒微动画、个性化视频学习与沉浸式长课程；
+- **发现（`/discover`）**：活的视觉内容生态，包含 **精品专题**、**每日热点** 与 **互动世界**，每天持续生长高质量可交互内容；
+- **知识大脑（`/graph`）**：把学过的概念沉淀成 3D 知识星图，区分「从未测验」与「真实薄弱」，联动 SM-2 刷题与错题本持续追踪掌握度；
+- **资料库（`/documents`）**：统一沉淀你的知识卡片、可视化课件、PDF 讲义与视频产物，随时回看检索。
 
-- **理解目标**：知道你想学什么，也关注你现在走到了哪里
-- **陪伴练习**：用讲解、追问、卡片、可视化和测验帮助你真正动手
-- **记住成长**：把概念、联系和掌握变化沉淀进个人知识大脑
-- **调整路径**：根据对话与练习反馈，决定接下来该深入、换一种讲法，还是安排复习
-- **进入情境**：把知识放进故事、实验和真实任务里，在参与中建立理解
+---
 
-## 🎒 现在你可以怎样学习
+## 🎒 核心学习体验
 
-### 1. 自由辅导：从一个问题开始
+### 1. 自由辅导 & 视频学习：懂你的 1 对 1 导师
 
-你可以从一个问题开始。Agent 会根据需要生成知识卡片、交互式演示和小测验，也会把新理解记录进知识大脑。
-
-<p align="center">
-  <img src="assets/learn.png" width="28%" alt="选择学习模式" />
-  <img src="assets/card.png" width="28%" alt="AI 生成知识卡片" />
-  <img src="assets/viz.png" width="28%" alt="AI 生成交互式可视化" />
-</p>
-
-### 2. 沉浸课程：把一个主题学完整
-
-输入一个想深入理解的主题，多个 Agent 会协作完成资料研究、章节规划、课件、插图、语音和练习。你可以沿着课程大纲学习，也可以随时停下来追问。
+从一个问题开始，Agent 会结合你的个人画像与知识大脑，按需生成 **HTML 知识卡片**、**EduViz 交互可视化**、**15 秒对话内嵌微动画** 或 **个性化多镜讲解视频**，看视频时可随时暂停追问当前镜头。
 
 <p align="center">
-  <img src="assets/大纲.png" width="28%" alt="沉浸课程大纲" />
-  <img src="assets/课件.png" width="28%" alt="沉浸课程课件" />
-  <img src="assets/交互式可视化.png" width="28%" alt="课程中的交互式可视化" />
+  <img src="assets/screenshots/learn-home.webp" width="48%" alt="全新四栏导航与学习入口" />
+  <img src="assets/screenshots/tutor-card.webp" width="48%" alt="自由辅导知识卡片与复盘对话" />
+</p>
+<p align="center">
+  <img src="assets/screenshots/tutor-viz.webp" width="48%" alt="EduViz 交互式可视化实验" />
+  <img src="assets/screenshots/video-learning.webp" width="48%" alt="个性化 2D/3D 视频学习工作台与暂停追问" />
 </p>
 
-### 3. 主题探索：走进一个为知识设计的世界
+### 2. 沉浸课程：系统掌握一个完整主题
 
-在探索页选择感兴趣的主题，通过角色对话、世界探索、自由实验、动手游戏或历史推演来学习。每个主题都可以有自己的画面、声音、角色、地图和进度规则：课程设计者决定这个世界如何运转，WeSmartFlow 负责让它被发现、被打开，并在需要时提供 Agent 与后端能力。
+输入目标主题，多 Agent 协作完成资料研究、章节大纲、课件撰写、程序配图、语音讲解与三阶配套练习，输出完整可交互章节与可选 Beamer PDF 讲义。
 
-#### 已上线主题
+<p align="center">
+  <img src="assets/screenshots/immersive-outline.webp" width="48%" alt="沉浸课程章节大纲与个性化学习建议" />
+  <img src="assets/screenshots/immersive-course.webp" width="48%" alt="沉浸课程推导讲义与 AI 助教答疑" />
+</p>
 
-| 主题 | 体验方式 |
-|------|----------|
-| **魔法英语小镇** | 和 Agent 角色用英语交谈，在找线索、交朋友和创作故事中自然开口 |
+<a id="3-发现广场精品专题每日热点与互动世界"></a>
+
+### 3. 发现广场：精品专题、每日热点与互动世界
+
+- **精品专题**：持续更新 **LLM 技术演进**（DeepSeek / Qwen / Llama / Gemini 等官方技术报告深度图解）、**AI 里的数学**、**每日一题**（高可视化数学题解，同步展示于官网首页）与 **量化绿皮书动态题解**；
+- **每日热点**：对接热点数据源自动选题、出卡片并排入视频队列，经程序硬门禁 + 视觉审片自动发布；
+- **互动世界**：把知识放进拥有角色、规则、实验与任务的可玩世界，目前内置 6 个独立主题：
+
+<p align="center">
+  <img src="assets/screenshots/discover-featured.webp" width="72%" alt="发现广场：精品专题总览" />
+</p>
+
+| 互动世界 | 体验方式 |
+|---|---|
+| **魔法英语小镇** | 与 Agent 角色用英语对话，在找线索、交朋友与月光节任务中自然开口 |
 | **走进数学花园** | 搭积木、看三视图、发射算式炮弹，在动手中建立空间感与代数直觉 |
-| **追剧搭子 BingeMate** | 跟着真实剧情理解表达、文化梗、连读和吞音 |
-| **化学实验室** | 自由组合物质与反应条件，让 Agent 现场判断结果并解释原因 |
-| **知识之境** | 回到科学知识诞生的现场，与科学家对话并重做经典实验 |
-| **生成世界 · 历史** | 让一段历史变成会争论、可质询、能推演的鲜活世界 |
+| **追剧搭子 BingeMate** | 跟着真实剧情理解地道表达、文化梗、连读与吞音 |
+| **化学实验室** | 自由组合物质与反应条件，由 Agent 实时推演反应并解释机理 |
+| **知识之境** | 回到科学发现现场，与科学家对话并重做经典实验 |
+| **生成世界 · 历史** | 让历史成为可争论、可质询、可推演的鲜活沙盘 |
 
-这 6 个主题只是开始。探索页也向老师、开发者和内容创作者开放：你可以发布自己的课程，保留自己的设计和技术选择，也可以和社区一起把一个想法慢慢做成真正好用的学习体验。
+### 4. 知识大脑 & SM-2 智能刷题闭环
 
-#### 示例：魔法英语小镇
-
-**魔法英语小镇**面向 8–16 岁学习者。孩子可以用语音或键盘与角色交流，在寻找小狗、筹备月光节等故事任务中练习询问、描述和邀请。Agent 负责理解表达与生成角色回应，本地状态机负责地点、任务、奖励和通关条件。
-
-### 4. 知识大脑：看见自己正在形成的理解
-
-每一次学习都会留下痕迹。知识大脑把学过的概念沉淀成会生长的知识粒子，记录概念之间的关系、当前掌握度和下一次复习时间，帮助你回顾已经走过的路。
+**看懂只是经历，测过且记住才是掌握。** 知识大脑记录概念间的 `prerequisite / related / extends / contrasts` 拓扑关系与掌握度；刷题系统支持**按掌握度自适应难度**、**0 秒预取下一题**、**SM-2 今日智能复习 5 题连刷**、**错题本零等待重做与自动毕业**，以及任意题目**一键带去问 AI 导师**。
 
 <p align="center">
   <img src="assets/知识大脑.webp" width="60%" alt="个人知识大脑与概念掌握详情" />
 </p>
 
-## 🧠 核心能力
+---
 
-### ReAct Agent 个性化辅导
-
-辅导 Agent 会在对话中按需使用教育工具，不同任务由对应工具完成：
-
-| 能力 | 作用 |
-|------|------|
-| 知识节点创建与更新 | 识别新概念，补充描述、标签和概念关系 |
-| 掌握度更新 | 根据学习表现调整对应知识节点的掌握度 |
-| HTML 知识卡片 | 把重点整理成易读、可保存的学习卡片 |
-| EduViz 交互式可视化 | 用动画、参数和可操作对象解释抽象概念 |
-| 即时测验 | 生成单选、填空、判断和开放题，并给出反馈 |
-| 图谱检索 | 找回已经学过的内容，避免每次从零开始 |
-| 多源搜索 | 通过 Tavily、arXiv 和 DuckDuckGo 补充资料 |
-| 语音讲解 | 在支持的环境中生成音频讲解 |
-
-### Graph Memory 个人知识大脑
-
-- **掌握度记录**：用 `mastery_level` 持续记录每个知识节点的掌握变化
-- **四类知识关系**：prerequisite / related / extends / contrasts
-- **间隔重复**：使用 SM-2 参数安排复习节奏
-- **跨场景共享**：自由辅导与沉浸课程使用同一张个人图谱
-- **用户画像记忆**：从长期互动中积累学习偏好与背景信息
-
-### Multi-Agent 课程生成
-
-```text
-一个学习主题
-  │
-  ├── 规划 Agent  ── 拆解章节与学习路径
-  ├── 研究 Agent  ── 搜集并整理资料
-  ├── 撰写 Agent  ── 生成章节课件
-  ├── 插图 Agent  ── 生成配图
-  ├── 语音 Agent  ── 生成音频讲解
-  └── 出题 Agent  ── 配套练习与反馈
-  │
-  └── PDF + 音频 + 练习 + 知识大脑节点
-```
-
-### HTML 知识卡片与 EduViz
-
-**HTML 卡片**适合整理一个知识点：公式、对比、解题步骤或插图。**EduViz**适合通过操作来理解概念：改变参数、逐步执行算法、观察运动或状态变化。
-
-两类工具都会在辅导对话中持续展示生成进度，成功后登记为文档，并可关联知识节点。HTML 卡片使用统一的排版组件；EduViz 基于 SDK 生成 JavaScript，经过检查后按具体问题修复。浏览器检查用于发现运行问题，模型评审用于核对核心正确性；检查通过不等于视觉效果或教学内容已经得到全面验证。
-
-实现方式、依赖、检查规则与故障排查见[后端指南](./backend/README.md#内容生成工具)。
-
-### WeClaw 微信助手接入
-
-> 把学习助手接入微信，随时随地对话学习。
-
-将 edu-agent 作为一个消息通道接入 **WeClaw（微信 clawbridge）**，让微信里的对话直接由你的 AI 学习助手回复：
-
-- **扫码绑定** — 网页端「微信助手」页扫码，将你的微信 bot 与账号绑定（每个用户绑定自己的 bot）
-- **多租户长轮询** — 每个 bot 一个 async httpx 长轮询协程（≈ 一条 idle 长连接，而非线程），由 ChannelManager 统一调度，单机可承载大量在线 bot
-- **复用对话大脑** — 微信消息直接走 `TutorService`，与网页端共享同一套 ReAct 辅导能力、知识大脑与用户画像
-- **卡片转图片** — HTML 知识卡片 / 交互式可视化 / 测验卡片用无头浏览器（Playwright）渲染成图片发送，并附网页端交互链接
-
-## 🛠️ 给开发者
-
-WeSmartFlow 同时是一套可复用的教育 Agent 工程框架。仓库把通用 Agent 能力、教育业务服务、前端应用和独立学习体验分开组织：
+## 🛠️ 系统架构与开发者生态
 
 <p align="center">
-  <img src="assets/architecture/sketch-zh.svg" width="70%" alt="WeSmartFlow 架构：多端学习入口、教育业务服务、agent_core、独立管理的个人学习记忆与公共知识图谱，以及存储和模型工具接入" />
+  <img src="assets/architecture/sketch-zh.svg" width="70%" alt="WeSmartFlow 系统架构" />
 </p>
 
-| 层级 | 路径 | 你可以在这里做什么 |
-|------|------|--------------------|
-| Agent 基础库 | [`backend/agent_core/`](./backend/agent_core/) | 复用 ReAct、DAG 工作流、工具与 MCP、技能、上下文装配、会话记忆和运行预算 |
-| 后端服务 | [`backend/`](./backend/) | 扩展 FastAPI 路由、教育 Agent、知识图谱和沉浸课程工作流 |
-| 前端应用 | [`frontend/`](./frontend/) | 开发聊天、课程、图谱、测验与探索门户 |
-| 探索主题 | [`examples/`](./examples/) | 用任意前端技术构建独立学习世界，并接入主站 |
-| 微信入口 | [`miniprogram/`](./miniprogram/) · [`backend/channels/`](./backend/channels/) | 开发原生小程序与 WeClaw 消息通道，复用后端学习服务 |
-| 公共知识图谱 | [`backend/kg/`](./backend/kg/) | 通过 `kg_facade` 接入 Graph RAG、观察记录与提议审核，与个人学习状态分开管理 |
+| 层级 | 路径 | 职责与扩展方式 |
+|---|---|---|
+| Agent 基础库 | [`backend/agent_core/`](./backend/agent_core/) | 通用 ReAct、DAG 工作流、工具与 MCP、技能、上下文装配、预算控制 |
+| 后端业务服务 | [`backend/services/`](./backend/services/) | 辅导、沉浸课程、知识图谱、刷题（SM-2）、每日专题、个性化 2D/3D 视频学习引擎 |
+| 前端应用 | [`frontend/`](./frontend/) | Vue 3 + Vite，包含学习对话、视频学习、发现三栏、3D 知识大脑、刷题与管理后台 |
+| 互动世界 | [`examples/`](./examples/) | 轻耦合独立前端应用，可用 Vue / React / Canvas / Three.js 自由开发并接入主站 |
+| 微信生态 | [`miniprogram/`](./miniprogram/) · [`backend/channels/`](./backend/channels/) | 微信小程序 + WeClaw 微信助手（扫码绑定 / 长轮询 / Playwright 卡片转图） |
+| 公共知识图谱 | [`backend/kg/`](./backend/kg/) | 基于 `sqlite-vec` 的内嵌 Graph RAG，与个人学习状态隔离管理 |
 
-### 把一个新学习世界接入探索模式
+<a id="发布你的课程"></a>
 
-探索主题与主站保持轻耦合，可以使用 Vue、React、Svelte、Canvas、Three.js 或原生 HTML 独立开发。你可以做一节完整课程，也可以先发布一个小实验、一段互动故事或一种新的教学玩法。
+### 把你的互动世界接入「发现」广场
 
-主站与主题之间只有三类稳定契约：
-
-```text
-内容契约：examples/explore-catalog.json
-构建契约：build:wesmartflow + 约定的环境变量
-服务契约：同源静态路径 + 可选的相对 /api 路径
-```
-
-接入一个新主题通常只需要：
-
-1. 在 `examples/` 下创建独立应用；
-2. 提供 `build:wesmartflow` 构建命令；
-3. 在 `examples/explore-catalog.json` 登记分类、入口和介绍内容；
-4. 运行目录校验和构建检查。
+互动世界与主站保持轻耦合，仅需遵循 `examples/explore-catalog.json`（目录契约）、`build:wesmartflow`（构建契约）与同源静态路径（服务契约）：
 
 ```bash
 cd frontend
@@ -204,27 +197,29 @@ npm run validate:examples
 npm run build:examples -- --only your-topic-id
 ```
 
-完整的字段、路径与构建约定见 [探索主题开发指南](./examples/README.md)。
+完整开发约定与 PR 提交流程见 [互动世界开发指南](./examples/README.md)。
 
-### 发布你的课程
+---
 
-探索页向每一位愿意认真做课程的人开放。
+## 🚀 快速开始（零踩坑环境配置指南）
 
-课程的选题、年龄段、页面风格和互动方式都不设统一模板。你可以从现有主题继续创作，也可以带来一个全新的世界。准备好后，在 `explore-catalog.json` 登记课程并提交 Pull Request；我们会一起检查构建、入口、基本可用性和学习体验，再把它放进探索页。
+> **强烈推荐先装 Conda 并严格在 `edu-agent` 环境中执行所有命令**。它会自动配齐 **Python 3.10 + Node.js 25 + 带 `libx264` 的 GPL 版 `ffmpeg/ffprobe` + 全部后端 Python 依赖**，可避免绝大多数 macOS/Linux 系统 Node 版本过低或 `ffmpeg` 缺编码器的问题。
 
-作者信息会跟随课程展示。课程作者保留自己的代码结构、设计语言和后续内容更新方式。
+### 环境依赖一览
 
-## 🚀 快速开始
+| 依赖 | 是否必需 | 用途 | 推荐安装方式 |
+|---|---|---|---|
+| **Git LFS** | 是 | 拉取仓库内的 MP4 样片与 PNG 图片资源 | `brew install git-lfs` / `apt install git-lfs` |
+| **Python 3.10+** & `backend/requirements.txt` | 是 | 后端、Agent 与视频预验算（含 `numpy`/`scipy`/`mpmath`/`sqlite-vec`） | `conda env create -f environment.yml` |
+| **Node.js 24+** | 是 | 前端构建、EduViz ESLint、视频引擎 AST 源码校验 | Conda 环境自带（Node 25） |
+| **`frontend/node_modules`（含 devDependencies）** | 是 | 后端会直接调用其中的 `acorn` 与 `eslint`；**即使前端在别处构建，后端机器也必须安装** | `npm --prefix frontend ci --include=dev` |
+| **Playwright Chromium** | 是 | 2D/3D 视频逐帧渲染、卡片截图、程序作图与 EduViz 校验 | `python -m playwright install chromium`（Linux 加 `--with-deps`） |
+| **`ffmpeg` 与 `ffprobe`（含 `libx264`）** | 是（视频） | 视频编码、混音与成片质量校验 | Conda 环境自带；非 Conda 请用 `brew`/`apt` 安装 |
+| **中文字体（Noto CJK）** | 是（Linux） | 视频画面与卡片截图中的中文；macOS 自带 PingFang / Songti | `sudo apt install -y fonts-noto-cjk fonts-noto-cjk-extra && fc-cache -f` |
+| **Docker** | 推荐（公网） | 为面向公网用户的视频渲染/验算提供 OS 级容器沙箱 | 设置 `EXPLAINER_SANDBOX_MODE=docker` |
+| **XeLaTeX + `latexmk` + SimplePlus Beamer** | 否 | 仅沉浸式课程导出 PDF 讲义时需要 | 见下文可选配置 |
 
-### 环境要求
-
-推荐直接使用仓库中的 Conda 环境，它会准备 Python、Node.js 和后端依赖。
-
-生成沉浸式 PDF 课件时，还需要 XeLaTeX、`latexmk` 与 [SimplePlus Beamer 主题](https://github.com/pm25/SimplePlus-BeamerTheme)。
-
-### 1. 克隆项目
-
-请先安装 Git 和 Git LFS。仓库通过 [Git LFS 规则](./.gitattributes) 管理 PNG、MP4 等资源，`git lfs pull` 用于拉取实际文件内容。
+### 第 1 步：克隆仓库（含 Git LFS 资源）
 
 ```bash
 git lfs install
@@ -233,39 +228,74 @@ cd WeSmartFlow
 git lfs pull
 ```
 
-### 2. 安装依赖
+### 第 2 步：创建并激活环境，安装全量依赖
 
 ```bash
+# 1) 创建并激活 Conda 环境（Python 3.10 + Node 25 + ffmpeg/ffprobe + Python 依赖）
 conda env create -f environment.yml
-conda activate agent
+conda activate edu-agent
 
-npm --prefix frontend install --include=dev
+# 确认当前使用的是 Conda 环境中的 Python 与 Node 24+（重要！避免混用系统旧版 Node）
+which python node ffmpeg ffprobe
+node --version
 
-# EduViz 浏览器检查、WeClaw 卡片截图需要浏览器内核
+# 2) 安装前端依赖（必须带 --include=dev，后端需要其中的 acorn 与 eslint）
+(cd frontend && npm ci --include=dev)
+
+# 3) 安装 Playwright Chromium 浏览器内核
+# macOS：
 python -m playwright install chromium
+# Ubuntu / Debian Linux（同时安装系统图形依赖与中文字体）：
+# python -m playwright install --with-deps chromium
+# sudo apt install -y fonts-noto-cjk fonts-noto-cjk-extra && fc-cache -f
 
-# 目前有两个探索主题使用 Vite，需要各自安装一次依赖
-npm --prefix examples/Magic_English_Town install
-npm --prefix examples/chemastry_lab install
+# 4) 安装 6 个内置互动世界的依赖（前端 dev/build 会自动构建它们）
+for manifest in examples/*/package-lock.json; do
+  (cd "$(dirname "$manifest")" && npm ci --include=dev) || exit 1
+done
 ```
 
-如果不使用 Conda，请准备 Python 3.10+ 与Node.js 24+（Conda 环境当前使用 Node.js 25），并手动安装 `backend/requirements.txt`。
+<details>
+<summary>不使用 Conda 的手动安装方式（点击展开）</summary>
 
-### 3. 配置模型与登录方式
+1. 准备 **Python 3.10+** 与 **Node.js 24+**；
+2. 安装系统级带 `libx264` 的 `ffmpeg` 与 `ffprobe`（macOS：`brew install ffmpeg`；Ubuntu/Debian：`sudo apt install -y ffmpeg`）；
+3. 创建虚拟环境并安装后端依赖：
+   ```bash
+   python3 -m venv .venv && source .venv/bin/activate
+   python -m pip install -r backend/requirements.txt
+   ```
+4. 按上方步骤继续安装 `frontend` 依赖、Playwright Chromium、Linux 中文字体与 `examples` 依赖。
+
+</details>
+
+### 第 3 步：配置仓库根目录 `.env`
+
+> **注意**：`.env` 必须放在**仓库根目录**（与 `start.sh` 同级），不要放在 `backend/` 目录内。
 
 ```bash
 cp backend/.env.example .env
 ```
 
-编辑仓库根目录的 `.env`。运行学习 Agent 至少需要：
+编辑 `.env`，至少填写以下 **4 类必配项**：
 
 ```bash
-LLM_API_KEY="your-api-key"
+# 1) 主模型（支持 OpenAI / DeepSeek / 通义千问等任意 OpenAI 兼容接口）
+LLM_API_KEY="sk-your-api-key"
 LLM_BASE_URL="https://your-openai-compatible-endpoint/v1"
 LLM_MODEL="your-model"
+
+# 2) JWT 密钥（必须是 32 位以上随机串，可用下方命令生成）
+# python -c "import secrets; print(secrets.token_urlsafe(48))"
+JWT_SECRET="replace-with-a-random-string-at-least-32-chars"
+
+# 3) 管理后台密码
+ADMIN_PASSWORD="your-strong-admin-password"
+
+# 4) 登录方式（在 .env 中至少配置一种：GitHub OAuth / 邮箱 SMTP / 微信小程序）
 ```
 
-OpenAI、DeepSeek、通义千问等 OpenAI 兼容接口均可接入。登录还需要配置 GitHub OAuth、邮箱 SMTP 或微信小程序中的至少一种方式；搜索、图片生成与语音能力可以按需开启。完整变量说明见 [`backend/.env.example`](./backend/.env.example) 和 [后端文档](./backend/README.md)。
+> **若需使用视频学习 / 每日专题视频**：请在 `.env` 中额外配置支持图片输入的视觉模型（`EXPLAINER_AGENT_MODEL`、`EXPLAINER_SHOT_MODEL`、`EXPLAINER_VISION_MODEL`）以及语音合成（DashScope `DASHSCOPE_API_KEY` 或 OpenAI 兼容 `TTS_API_KEY` / `TTS_BASE_URL` / `TTS_MODEL`）。完整变量见 [`backend/.env.example`](./backend/.env.example)。
 
 安全相关默认值：
 
@@ -273,146 +303,174 @@ OpenAI、DeepSeek、通义千问等 OpenAI 兼容接口均可接入。登录还�
 - 后端默认只监听 `127.0.0.1`。需要局域网/公网访问时显式设置 `BACKEND_HOST=0.0.0.0`，并确保前面有反向代理/防火墙。
 - 管理后台需显式配置 `ADMIN_USERNAME` / `ADMIN_PASSWORD`；未配置时所有 `/api/admin` 接口返回 503。
 
-### 4. 启动前后端
+### 第 4 步：运行一键环境自检（强烈建议启动前必跑）
+
+在仓库根目录且已激活 `edu-agent` 环境时执行：
 
 ```bash
-# 终端一：后端，默认端口 8080
-cd backend
-python main.py
+python backend/scripts/check_deps.py
+```
+
+该脚本不调用任何付费模型，会真实检测 Python 依赖、Node.js 24+、`ffmpeg + ffprobe` 实测编码 MP4、Playwright Chromium 启动、中文字体、`frontend/node_modules/{acorn,eslint}` 以及 `.env` 关键项。看到绿色 **`必需项全部就绪`** 即可放心启动；若有缺失会直接给出修复命令。
+
+### 第 5 步：启动前后端
+
+**方式 A：一键启动脚本（推荐，macOS / Linux）**
+
+```bash
+./start.sh
+```
+
+脚本会自动激活 `edu-agent` 环境、清理旧端口进程、拉起后端（`8080`）与前端（`5173`）并执行健康检查，运行日志保存在 `.runtime/backend.log` 与 `.runtime/frontend.log`。
+
+**方式 B：双终端手动启动**
+
+```bash
+# 终端一：启动后端（端口 8080；本地开发如需热重载可加 WESMARTFLOW_RELOAD=true）
+conda activate edu-agent
+cd backend && python main.py
 ```
 
 ```bash
-# 终端二：前端，默认端口 5173
-cd frontend
-npm run dev
+# 终端二：启动前端（端口 5173，自动构建互动世界并代理 /api 到 8080）
+conda activate edu-agent
+cd frontend && npm run dev
 ```
 
-打开 `http://localhost:5173`。后端健康检查地址为 `http://localhost:8080/health`，探索页位于 `http://localhost:5173/#/explore`。
+打开 **`http://localhost:5173`** 即可开始体验（发现广场：`http://localhost:5173/#/discover`，后端健康检查：`http://localhost:8080/health`）。
 
-后端默认关闭代码热重载，避免沉浸课程和交互示例在生成中被 WatchFiles 重启打断。本地开发需要热重载时，显式使用：
+### 常见环境问题速查
+
+| 常见报错 / 现象 | 原因与解决办法 |
+|---|---|
+| `check_deps.py` 提示 `Node.js v18/v20/v22` 版本过低 | 未激活 `edu-agent` Conda 环境，命中了系统旧版 Node；请先 `conda activate edu-agent` 并用 `node --version` 确认 ≥ 24 |
+| EduViz 或视频校验报找不到 `acorn` / `eslint` | 安装前端依赖时漏了开发依赖；请执行 `npm --prefix frontend ci --include=dev` |
+| Linux 视频或卡片中文显示成方框 `□□□` | 缺少 CJK 字体；执行 `sudo apt install -y fonts-noto-cjk fonts-noto-cjk-extra && fc-cache -f` |
+| `ffmpeg` / `ffprobe` 缺失或不支持 `libx264` | 确认激活了 `edu-agent`（内置 GPL 版 ffmpeg），或在 `.env` 中显式配置 `FFMPEG_BIN` 与 `FFPROBE_BIN` |
+| 克隆后视频文件只有几百字节无法播放 | 未安装或未执行 Git LFS 拉取；运行 `git lfs install && git lfs pull` |
+
+---
+
+### 可选能力配置
+
+#### 1. 启用 WeClaw 微信助手（可选）
+
+将学习助手接入微信，与网页端共享同一套 ReAct 导师、知识大脑与画像，并自动将卡片/测验渲染为图片发回微信：
 
 ```bash
-WESMARTFLOW_RELOAD=true python main.py
+# 仓库根目录 .env
+WECLAW_ENABLED=true
+PUBLIC_BASE_URL=https://你的域名
+# WECLAW_RENDER_CARDS=true
 ```
 
-> `npm run dev` 会先构建 `explore-catalog.json` 中登记的本地探索主题。新增主题时，探索页组件可以保持不变。
+重启后端后，在网页端「设置 → 微信助手」扫码即可完成绑定。
 
-### 启用 WeClaw 微信助手（可选）
+<a id="enable-daily"></a>
 
-把学习助手接入微信，需要额外几步：
+#### 2. 启用每日热点与精品专题自动流水线（可选）
 
-**1. 确认后端 Python 环境已安装 Chromium**
+「发现 → 每日热点」读取外部选题数据源 `GET {HOTBOARD_BASE_URL}/api/items`（返回 `sources` 与 `items` JSON，格式定义见 [`backend/services/daily_courses/hotboard.py`](./backend/services/daily_courses/hotboard.py)）；**精品专题**（LLM 技术演进 / AI 里的数学 / 每日一题 / 量化绿皮书）无需外部热榜服务即可独立运行与自动发布。
 
-```bash
-python -m playwright install chromium
-```
+| 常用变量 | 说明 | 默认值 |
+|---|---|---|
+| `HOTBOARD_BASE_URL` | 每日热点选题数据源地址（仅内网开放） | `http://127.0.0.1:8878` |
+| `DAILY_COURSES_AUTO_RUN` | 是否按日自动选题生成卡片与视频 | `true` |
+| `DAILY_COURSES_VIDEO_CONCURRENT` | 后台视频队列并发数 | `1` |
+| `EXPLAINER_PARALLEL_SHOTS` / `EXPLAINER_PARALLEL_RENDERS` | 单片并发镜头与渲染数 | `3` / `3` |
+| `EXPLAINER_VISION_MODEL` | 视觉审片模型 | 见 `.env.example` |
+| `EXPLAINER_SANDBOX_MODE` | 代码与渲染沙箱模式（公网推荐 `docker`） | `process` |
 
-**2. 配置环境变量**（仓库根目录 `.env`）
+> 当前多镜并发引擎（`micro` / `quick` / `long`）参考耗时：**15 秒极速微动画约 30–90 秒**，**精讲快片（45–65s）约 2–5 分钟**，**长镜头精讲片（100–120s）约 4–7 分钟**。
 
-```bash
-WECLAW_ENABLED=true                 # 开启 WeClaw 通道
-PUBLIC_BASE_URL=https://你的域名     # 对外可访问地址，用于拼卡片/讲义链接
-# WECLAW_RENDER_CARDS=true          # 卡片渲染成图片（默认开）
-```
-
-**3. 扫码绑定**
-
-重启后端后，登录网页端进入 **「微信助手」** 页 → 点「开始绑定」→ 用微信扫码。绑定成功后，该微信 bot 收到的消息就会由你的 AI 学习助手回复。
-
-| 变量 | 说明 | 默认 |
-|------|------|------|
-| `WECLAW_ENABLED` | 是否启用 WeClaw 通道 | `false` |
-| `PUBLIC_BASE_URL` | 对外基础 URL（卡片/讲义链接） | 空 |
-| `WECLAW_RENDER_CARDS` | 卡片渲染成图片发送 | `true` |
-| `WECLAW_RENDER_WIDTH` | 截图视口宽度(px) | `480` |
-
-> 说明：HTML 卡片 / 可视化 / 测验会被渲染成图片发送，并附网页端交互链接；PDF 讲义以链接形式发送。
-
-### 启用沉浸式 PDF 课件（可选）
+#### 3. 启用沉浸式 PDF 课件（可选）
 
 ```bash
 # macOS
 brew install --cask mactex-no-gui
-
 # Ubuntu / Debian
-sudo apt install texlive-xetex texlive-latex-extra texlive-fonts-extra \
-                 texlive-lang-chinese latexmk
+sudo apt install -y texlive-xetex texlive-latex-extra texlive-fonts-extra texlive-lang-chinese latexmk
 
 git clone https://github.com/pm25/SimplePlus-BeamerTheme.git backend/SimplePlus-BeamerTheme
 ```
 
-## 开发文档与验证
+---
+
+## 🌐 生产环境部署清单
+
+1. **依赖自检全绿**：`python backend/scripts/check_deps.py` 无必需项缺失。
+2. **静态构建前端**：执行 `npm --prefix frontend run build`，使用 Nginx 托管 `frontend/dist` 并将 `/api` 反向代理到后端 `8080`。
+3. **安全与隔离**：配置 HTTPS 证书、将 `CORS_ORIGINS` 与 `PUBLIC_BASE_URL` 改为真实域名、`JWT_SECRET` 使用 32+ 位随机串；面向公网开放视频生成时建议开启 `EXPLAINER_SANDBOX_MODE=docker` 容器隔离。
+4. **常驻与备份**：后端使用 `systemd` / `supervisor` / Docker 常驻（重启后未完成视频会自动断点续跑）；定期备份 `data/` 目录（含 SQLite 数据库、文档与视频产物）。
+
+---
+
+## 🧪 开发文档与测试验证
 
 | 文档 | 内容 |
-| --- | --- |
-| [后端指南](./backend/README.md) | 安装、API 协议、内容生成、质量检查与故障排查 |
-| [前端指南](./frontend/README.md) | 构建命令、页面路由、流式展示与 iframe 渲染 |
-| [Agent 基础库](./backend/agent_core/README.md) | ReAct、工具注册、上下文与运行预算 |
-| [探索主题指南](./examples/README.md) | 主题目录、独立应用与接入构建 |
+|---|---|
+| [后端指南](./backend/README.md) | Linux 安装与自检、API 协议、内容生成与故障排查 |
+| [前端指南](./frontend/README.md) | 构建命令、页面路由与流式渲染 |
+| [Agent 基础库](./backend/agent_core/README.md) | ReAct、工具注册、上下文装配与运行预算 |
+| [互动世界指南](./examples/README.md) | 独立应用开发与接入构建契约 |
 
-在仓库根目录、已安装依赖的 Python 和 Node 环境中执行：
+在仓库根目录（已激活 `edu-agent`）运行回归验证（不调用付费模型）：
 
 ```bash
-# 安装测试依赖
 python -m pip install pytest
-# 固定用例，不调用付费模型
-python -m pytest backend/tests/test_html_card.py backend/tests/test_viz_quality.py backend/tests/test_viz_streaming.py -q
-# 需要 Chromium，实际验证渲染和交互
-RUN_VIZ_BROWSER_TESTS=1 python -m pytest backend/tests/test_viz_runtime.py -q
-# 校验探索主题目录
+
+# 核心后端与视频学习 / 备份安全单测
+python -m pytest \
+  backend/tests/test_video_learning.py \
+  backend/tests/test_quick_film.py \
+  backend/tests/test_micro_video.py \
+  backend/tests/test_profile_dirty_state.py \
+  backend/tests/test_backup_security.py \
+  backend/tests/test_html_card.py \
+  backend/tests/test_viz_quality.py -q
+
+# 前端代码检查、单测与互动世界目录校验
 npm --prefix frontend run validate:examples
+node --test frontend/tests/*.test.mjs
 ```
 
-后端生成 EduViz 时会读取前端 SDK，并调用 ESLint；部署时需要保留这些源文件和前端开发依赖。浏览器缺失、校验失败及渲染问题的处理见[后端故障排查](./backend/README.md#故障排查)。
+---
 
 ## 🧩 项目结构
 
 ```text
 WeSmartFlow/
+├── assets/
+│   ├── architecture/          # 系统架构图与 Code2Video 流程图
+│   ├── screenshots/           # 2026.12 最新产品界面截图（WebP）
+│   └── videos/showcase/       # 2026.12 最新 2D/3D 标杆成片与封面（Git LFS）
 ├── backend/
-│   ├── agent_core/          # 通用 Agent 基础库
-│   ├── agents/              # 教育 Agent、工具与提示词
-│   ├── services/            # 辅导、课程、知识图谱等业务服务
-│   ├── channels/            # WeClaw 微信通道（扫码登录 / 长轮询 / 卡片渲染）
-│   ├── routers/             # FastAPI 路由与探索主题 API 适配
-│   ├── repositories/        # 数据访问层
-│   ├── models/              # 数据模型
-│   └── main.py              # 后端入口
+│   ├── agent_core/            # 通用 Agent 基础库（ReAct / DAG / MCP / Memory）
+│   ├── agents/                # 教育 Agent、工具（含 15s 微动画）与提示词
+│   ├── services/
+│   │   ├── video_learning/    # 个性化视频学习引擎（quick_film / micro / concept_modeler / problem_solver）
+│   │   ├── daily_courses/     # 每日热点与 4 大精品专题（llm_evolution / quant_greenbook / ai_math / math_problem）
+│   │   ├── explainer_video/   # Canvas 2D/3D 渲染宿主（canvas_host.js）、沙箱与导演组件
+│   │   └── quiz_service.py    # 自适应刷题、SM-2 智能复习与错题本闭环
+│   ├── channels/              # WeClaw 微信助手通道
+│   ├── kg/                    # 基于 sqlite-vec 的公共知识图谱
+│   ├── routers/               # FastAPI 路由（含 video_learning / quiz / backup 等）
+│   ├── scripts/check_deps.py  # 一键环境依赖自检脚本
+│   └── main.py                # 后端入口
 ├── frontend/
-│   ├── src/views/           # Chat / Immersive / Graph / Quiz / Explore
-│   ├── src/components/      # 卡片、测验、EduViz 等组件
-│   └── public/              # 构建后的探索主题产物
-├── examples/
-│   ├── explore-catalog.json # 探索页内容与构建目录
-│   ├── build.mjs            # 统一构建编排
-│   └── */                   # 各自独立的互动学习主题
-├── environment.yml
+│   ├── src/views/             # Chat / VideoLearning / Discover / FeaturedSeries / Brain / Quiz / Documents / Settings
+│   ├── src/components/        # MicroVideoCard / 知识卡片 / EduViz / 审核组件
+│   └── public/                # 构建后的互动世界静态产物
+├── examples/                  # 6 个独立互动学习世界与统一构建脚本
+├── environment.yml            # Conda 一键环境定义（Python 3.10 + Node 25 + ffmpeg）
+├── start.sh                   # 一键启动脚本
 └── README.md
 ```
 
-## 🔧 技术实现与工程方向
+---
 
-WeSmartFlow 优先选择容易理解、方便替换的技术组合。通用能力沉到 `agent_core`，教育场景放在服务层，探索课程保持独立构建；模型、搜索、图像和消息通道都通过清晰的接口接入。
+## 🤝 一起建设 & 📄 许可证
 
-| 层级 | 技术 |
-|------|------|
-| 前端 | Vue 3 · Vue Router · Vite · Three.js · KaTeX · pdf.js |
-| 后端 | FastAPI · SQLite（WAL）· sqlite-vec · Pydantic · Uvicorn |
-| Agent | 自研 `agent_core` · ReAct · DAG 工作流 · Tool Use · Agent-as-Tool · MCP |
-| 模型 | OpenAI 兼容协议，可接入不同模型与网关 |
-| 内容 | HTML 知识卡片 · EduViz · XeLaTeX / Beamer · TTS |
-| 消息通道 | WeClaw 微信接入（clawbridge 长轮询 · async httpx 协程池 · Playwright 卡片渲染） |
-| 搜索 | Tavily · arXiv · DuckDuckGo |
-| 认证 | GitHub OAuth · 邮箱验证码 · 微信小程序 · JWT |
-
-工程演进主要围绕三条主线展开：用教育任务评测、Reflection 和链路追踪提高结果的可靠性；通过 MCP 工具生态、多模型路由、多 Agent 并行与分层记忆扩展能力边界；完善 PostgreSQL、对象存储、向量检索和容器化部署，让项目能够承载更稳定的长期服务。相关能力会沿用现有的分层边界，按成熟度逐步进入主干。
-
-## 🤝 一起建设
-
-WeSmartFlow 还在快速生长。我们尤其期待有人带着自己的课程来：一段互动故事、一场科学实验、一座数学花园，甚至一种我们还没见过的学习方式，都可以成为探索页里的下一个入口。
-
-如果你想改进 Agent、接入一种工具，或者只是讲讲真实使用时哪里不顺手，也欢迎提交 Issue 或 Pull Request。准备发布课程时，可以先阅读 [探索主题开发指南](./examples/README.md)；它会告诉你如何保留主题的独立性，同时自然地接入 WeSmartFlow。
-
-## 📄 许可证
+WeSmartFlow 正在高速迭代，欢迎提交 Issue、PR，或基于 [`examples/README.md`](./examples/README.md) 贡献新的互动学习世界与教学可视化原语。
 
 本项目基于 [MIT License](./LICENSE) 开源。

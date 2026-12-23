@@ -24,7 +24,16 @@ export const quizApi = {
     return api.post(`/api/quiz/generate/${nodeId}?${params}`);
   },
 
-  // 提交答案，返回评分 + 掌握度变化
+  // 提交答案，返回评分 + 掌握度变化 + 主观题评语
   submit: (quizId, answer) =>
     api.post(`/api/quiz/${quizId}/submit`, { answer }),
+
+  // 获取活跃错题本
+  mistakes: (limit = 40) => api.get(`/api/quiz/mistakes?limit=${limit}`),
+
+  // 重做错题（基于题库已有题立即开新实例，零等待）
+  retryQuestion: (questionId) => api.post(`/api/quiz/retry/${questionId}`),
+
+  // 今日智能复习队列（SM-2 到期 + 错题 + 薄弱节点）
+  reviewPlan: (count = 5) => api.get(`/api/quiz/review-plan?count=${count}`),
 };

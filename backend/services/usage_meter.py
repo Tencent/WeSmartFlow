@@ -16,6 +16,7 @@ credit_quota 在每次付费调用前读取汇总并执行额度拦截。
 from __future__ import annotations
 
 import logging
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -43,6 +44,8 @@ VALID_SCENES = frozenset(
         "quiz",  # 出题 / 判题
         "chat",  # 辅导对话
         "immersive",  # 沉浸式课程生成
+        "daily_course",  # 每日课程：热点选题 / 大纲 / 封面
+        "explainer_video",  # 科普短视频：脚本 / 分镜 / 配音
         "profile",  # 用户画像抽取
         "kg",  # 知识图谱构建与聚合
         "court",  # 庭审模块
@@ -57,6 +60,25 @@ VALID_SCENES = frozenset(
         "unknown",  # 未标注（应尽量消除）
     }
 )
+
+
+# 当前执行流所属会话：入口（聊天 / 课程生成 / 出题）绑定一次，其后同一
+# 上下文及 asyncio.to_thread / create_task 派生的任务产生的用量自动归属该会话，
+# 业务代码不必逐层传 session_id。
+_usage_session: ContextVar[Optional[str]] = ContextVar("usage_session", default=None)
+
+
+def bind_usage_session(session_id: Optional[str]) -> None:
+    """把当前执行流的后续用量归属到 ``session_id``（None 表示解除绑定）。
+
+    只做 ``set`` 不做 ``reset``：入口多为异步生成器，token 跨上下文 reset 会抛
+    ValueError；每个请求 / 后台任务各有独立上下文，不会串到别的请求。
+    """
+    _usage_session.set((session_id or "").strip() or None)
+
+
+def current_usage_session() -> Optional[str]:
+    return _usage_session.get()
 
 
 def current_period(now: Optional[datetime] = None) -> str:
@@ -92,6 +114,7 @@ def record_usage(
     counts_quota: Optional[bool] = None,
     credits: Optional[int] = None,
     is_system: bool = False,
+    session_id: Optional[str] = None,
 ) -> int:
     """记录一次用量，返回本次折算的 credits（失败返回 0）。
 
@@ -103,6 +126,7 @@ def record_usage(
         units:     非 token 调用的计量单位数（audio 为供应商计费字符数）
         credits:   显式指定 credits，跳过自动计算（用于特殊计费）
         is_system: 系统内部任务，不计入用户额度但仍记明细
+        session_id: 归属会话；缺省取 :func:`bind_usage_session` 绑定的当前会话
 
     额度累加口径（usage_summary，决定剩余免费额度）：
         只累加「平台共有 key」的消耗。用户自配 key 的调用平台不承担
@@ -117,6 +141,8 @@ def record_usage(
 
         # 是否计入用户当期额度汇总：系统任务不计；
         # 用户自配 key（平台不承担成本）同样不计。
+        if user_id == "__system__":
+            is_system = True
         if is_system:
             counts_quota = False
         if counts_quota is None:
@@ -150,8 +176,8 @@ def record_usage(
                 INSERT INTO usage_events
                   (id, user_id, period, category, scene, model,
                    prompt_tokens, completion_tokens, reasoning_tokens,
-                   cached_tokens, credits, is_system, created_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                   cached_tokens, credits, is_system, created_at, session_id)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                 (
                     event_id,
@@ -167,6 +193,7 @@ def record_usage(
                     cost,
                     1 if is_system else 0,
                     utcnow_str(),
+                    (session_id or "").strip() or current_usage_session(),
                 ),
             )
             conn.execute(

@@ -443,7 +443,9 @@ def overview(user_id):
         entries = [
             dict(r)
             for r in conn.execute(
-                "SELECT kind,amount,balance_after,created_at FROM credit_transactions WHERE user_id=? ORDER BY id DESC LIMIT 30",
+                # 只列充值 / 赠送 / 重置；逐笔 API 消费由“消耗分析”按时间、会话、
+                # API 聚合展示，混在这里会把入账记录挤出列表
+                "SELECT kind,amount,balance_after,created_at FROM credit_transactions WHERE user_id=? AND kind!='usage' ORDER BY id DESC LIMIT 30",
                 (user_id,),
             )
         ]

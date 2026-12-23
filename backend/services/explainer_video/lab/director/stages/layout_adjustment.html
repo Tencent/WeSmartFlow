@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; img-src data:; style-src 'unsafe-inline'; connect-src 'none';">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>镜头工作台</title>
+<style>
+body{margin:0;background:#f4f6f8;color:#1c293c;font:15px system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:18px}
+header,.transport,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:12px}
+h1{margin:0;font-size:19px}
+h2{margin:0 0 8px;font-size:14px}
+p{margin:8px 0;line-height:1.5}
+.editor{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:14px;align-items:start}
+#stage{position:relative;isolation:isolate;overflow:hidden;border:1px solid #aab6c6;background:#efece2;aspect-ratio:16/9}
+canvas{display:block;width:100%;height:100%}
+#boxes{position:absolute;inset:0;pointer-events:none}
+.guide{position:absolute;box-sizing:border-box;border:1px solid #2375c8aa;min-width:2px;min-height:2px}
+#selection{position:absolute;z-index:1;box-sizing:border-box;border:2px solid #0077e8;cursor:move;touch-action:none}
+#handle{position:absolute;bottom:-7px;right:-7px;width:13px;height:13px;border:2px solid #0077e8;background:white;cursor:nwse-resize;touch-action:none}
+aside{min-width:0;border:1px solid #d7dee8;border-radius:6px;background:white;padding:9px}
+#elements{display:grid;overflow:auto;max-height:390px;gap:3px}
+#elements button{text-align:left;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#elements button[aria-pressed=true]{border-color:#2568bb;background:#e7f1ff;color:#12477e}
+button,input{font:inherit}
+button{padding:5px 9px;border:1px solid #a7b4c6;border-radius:5px;background:white;color:#1c293c;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button.primary{background:#1858a5;border-color:#1858a5;color:white}
+input[type=range]{flex:1;min-width:100px;accent-color:#1858a5}
+output{font-variant-numeric:tabular-nums}
+.transport,.actions{margin-top:10px}
+#result,#help{font-size:13px;color:#415066}
+#issues{margin-top:7px}
+@media(max-width:740px){.editor{grid-template-columns:minmax(0,1fr)}#elements{max-height:145px}}
+</style>
+<main>
+<header>
+ <h1 id="headline">镜头工作台</h1>
+ <label><input id="showBoxes" type="checkbox" checked> 显示元素框</label>
+</header>
+<div class="editor">
+ <section>
+  <div id="stage"><canvas id="scene"></canvas><div id="boxes" aria-hidden="true"></div>
+   <div id="selection" hidden><span id="handle"></span></div>
+  </div>
+  <div class="transport">
+   <button id="play">播放</button>
+   <button id="rightTime">回到起始帧</button>
+   <input id="seek" aria-label="镜头时间" type="range" min="0" max="0" step=".001" value="0">
+   <output id="clock"></output>
+  </div>
+ </section>
+ <aside>
+  <h2>当前帧元素</h2>
+  <div id="elements"></div>
+ </aside>
+</div>
+<p id="help">选中画布上的框或右侧元素。拖蓝框移动，拖右下角等比缩放。选中后也可用方向键移动。</p>
+<div class="actions">
+ <button id="reset" disabled>恢复所选元素</button>
+ <button id="check" disabled>复查当前帧</button>
+ <button id="save" class="primary" disabled>保存本镜调整</button>
+ <span id="result" role="status"></span>
+</div>
+<details id="issues" hidden><summary></summary><ul></ul></details>
+</main>
+<script>const editorData = __EDITOR_DATA__;</script>
+<script>__CANVAS_RUNTIME__</script>
+<script>
+const payload = editorData.payload;
+const stage = document.querySelector("#stage");
+const selection = document.querySelector("#selection");
+const seek = document.querySelector("#seek");
+const clock = document.querySelector("#clock");
+const result = document.querySelector("#result");
+const play = document.querySelector("#play");
+const saveButton = document.querySelector("#save");
+const resetButton = document.querySelector("#reset");
+const checkButton = document.querySelector("#check");
+const list = document.querySelector("#elements");
+const overlay = document.querySelector("#boxes");
+const issues = document.querySelector("#issues");
+const showBoxes = document.querySelector("#showBoxes");
+const lastTime = Math.max(0, (Math.round(payload.shot.duration * 24) - 1) / 24);
+const initialTime = Math.min(lastTime, editorData.seconds);
+const changes = Object.assign(Object.create(null), editorData.changes);
+let time = initialTime;
+let playback = 0;
+let current = [];
+let selected = null;
+let drag = null;
+let ready = false;
+let saved = JSON.stringify(changes);
+let pending = null;
+let measured = null;
+seek.max = lastTime;
+document.querySelector("#headline").textContent = editorData.shot_id + " · 镜头版式";
+
+function position(node, bounds) {
+  const [left, top, right, bottom] = bounds;
+  Object.assign(node.style, {left: left / 12.8 + "%", top: top / 7.2 + "%",
+    width: (right - left) / 12.8 + "%", height: (bottom - top) / 7.2 + "%"});
+}
+function title(box) {
+  return box.text ? box.name + " · " + box.text : box.name;
+}
+function showElements() {
+  const active = current.find(box => box.id === selected);
+  selection.hidden = !active;
+  if (active) position(selection, active.bounds);
+  resetButton.disabled = !selected || !changes[selected];
+  overlay.replaceChildren(...(showBoxes.checked ? current.map(box => {
+    const guide = document.createElement("span");
+    guide.className = "guide";
+    position(guide, box.bounds);
+    return guide;
+  }) : []));
+  const keys = current.map(box => box.id + "|" + title(box)).join("\n");
+  if (list.dataset.keys !== keys) {
+    list.dataset.keys = keys;
+    list.replaceChildren(...current.map(box => {
+      const button = document.createElement("button");
+      button.textContent = title(box);
+      button.title = title(box);
+      button.dataset.boxId = box.id;
+      button.onclick = () => { stop(); selected = box.id; showElements(); };
+      return button;
+    }));
+  }
+  for (const button of list.children) {
+    button.setAttribute("aria-pressed", button.dataset.boxId === selected ? "true" : "false");
+  }
+  saveButton.disabled = !ready || pending !== null || JSON.stringify(changes) === saved;
+}
+function draw() {
+  window.__directorState(time, true);
+  current = window.workbench.boxes();
+  seek.value = time;
+  clock.value = time.toFixed(3) + " 秒";
+  showElements();
+}
+function measureLayout() {
+  const currentChanges = JSON.stringify(changes);
+  if (!payload.shot.strict_regions || !window.__hasMovableLayout() || measured === currentChanges) return;
+  window.__clearMovableLayout();
+  const frames = Math.round(payload.shot.duration * 24);
+  for (let start = 0; start < frames; start += 96) {
+    window.__measureLayoutFrames(start, Math.min(start + 96, frames), 24);
+  }
+  window.__resolveMovableLayout();
+  measured = currentChanges;
+}
+function stop() {
+  cancelAnimationFrame(playback);
+  playback = 0;
+  play.textContent = "播放";
+}
+function setTime(next) {
+  stop();
+  issues.hidden = true;
+  time = next;
+  draw();
+}
+document.querySelector("#rightTime").onclick = () => { if (ready) setTime(initialTime); };
+seek.oninput = () => { if (ready) setTime(Number(seek.value)); };
+showBoxes.oninput = showElements;
+play.onclick = () => {
+  if (!ready) return;
+  if (playback) { stop(); return; }
+  if (time >= lastTime) time = 0;
+  const start = performance.now() - time * 1000;
+  issues.hidden = true;
+  play.textContent = "暂停";
+  function tick(now) {
+    time = Math.min(lastTime, (now - start) / 1000);
+    draw();
+    if (time >= lastTime) stop();
+    else playback = requestAnimationFrame(tick);
+  }
+  playback = requestAnimationFrame(tick);
+};
+function point(event) {
+  const displayed = stage.getBoundingClientRect();
+  return [(event.clientX - displayed.left) * 1280 / displayed.width,
+          (event.clientY - displayed.top) * 720 / displayed.height];
+}
+function correctionAt(box) {
+  const [a,b,c,d] = box.bounds;
+  return changes[box.id] || {dx:0,dy:0,scale:1,anchor:[(a+c)/2,(b+d)/2]};
+}
+function startDrag(event, box, resize) {
+  if (!box) return;
+  stop();
+  event.preventDefault();
+  selected = box.id;
+  stage.setPointerCapture(event.pointerId);
+  drag = {id: box.id, point: point(event), resize, correction: {...correctionAt(box)},
+    fixedCorner: box.bounds.slice(0, 2),
+    diagonal: [box.bounds[2] - box.bounds[0], box.bounds[3] - box.bounds[1]]};
+  showElements();
+}
+selection.onpointerdown = event => {
+  event.stopPropagation();
+  startDrag(event, current.find(box => box.id === selected), event.target.id === "handle");
+};
+stage.onpointerdown = event => {
+  const [x,y] = point(event);
+  const candidates = current.filter(({bounds:b}) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]);
+  const area = ({bounds:b}) => (b[2]-b[0]) * (b[3]-b[1]);
+  candidates.sort((a,b) => area(a) - area(b));
+  startDrag(event, candidates[0], false);
+};
+function update(id, correction) {
+  changes[id] = correction;
+  result.textContent = "有未保存的调整";
+  issues.hidden = true;
+  draw();
+}
+stage.onpointermove = event => {
+  if (!drag) return;
+  const [x,y] = point(event);
+  const dx = x - drag.point[0], dy = y - drag.point[1];
+  const original = drag.correction;
+  if (Math.abs(dx) + Math.abs(dy) < 0.5) return;
+  if (drag.resize) {
+    const [width, height] = drag.diagonal;
+    const change = (dx * width + dy * height) / Math.max(144, width ** 2 + height ** 2);
+    const scale = Math.max(.65, Math.min(1.7, original.scale * (1 + change)));
+    const ratio = scale / original.scale;
+    const [x, y] = drag.fixedCorner;
+    update(drag.id, {...original, scale,
+      dx: Math.max(-1280, Math.min(1280, original.dx + (1 - ratio) * (x - original.anchor[0] - original.dx))),
+      dy: Math.max(-720, Math.min(720, original.dy + (1 - ratio) * (y - original.anchor[1] - original.dy)))});
+  } else update(drag.id, {...original, dx: Math.max(-1280,Math.min(1280,original.dx+dx)),
+    dy: Math.max(-720,Math.min(720,original.dy+dy))});
+};
+stage.onlostpointercapture = () => { drag = null; };
+window.addEventListener("keydown", event => {
+  const direction = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  const box = direction && current.find(row => row.id === selected);
+  if (!box || event.target.tagName === "INPUT") return;
+  event.preventDefault();
+  const correction = correctionAt(box), step = event.shiftKey ? 10 : 1;
+  update(box.id, {...correction,
+    dx: Math.max(-1280,Math.min(1280,correction.dx + direction[0] * step)),
+    dy: Math.max(-720,Math.min(720,correction.dy + direction[1] * step))});
+});
+resetButton.onclick = () => {
+  delete changes[selected];
+  result.textContent = "已恢复所选元素";
+  draw();
+};
+checkButton.onclick = () => {
+  stop();
+  measureLayout();
+  const frame = Math.round(time * 24);
+  const rows = window.__sceneRegionCheck(frame, frame + 1, 24);
+  issues.hidden = !rows.length;
+  issues.open = true;
+  issues.querySelector("summary").textContent = "当前帧有 " + rows.length + " 个区域问题";
+  issues.querySelector("ul").replaceChildren(...rows.map(issue => {
+    const li = document.createElement("li");
+    li.textContent = issue.evidence;
+    return li;
+  }));
+  result.textContent = rows.length ? "" : "当前帧未检测到区域问题";
+  draw();
+};
+saveButton.onclick = () => {
+  stop();
+  measureLayout();
+  draw();
+  pending = JSON.stringify(changes);
+  result.textContent = "正在保存";
+  showElements();
+  window.parent.postMessage({type:"video-layout-save",sourceKey:editorData.source_key,changes}, "*");
+};
+window.addEventListener("message", event => {
+  if (event.source !== window.parent || pending === null) return;
+  if (event.data?.type === "video-layout-saved") {
+    saved = pending;
+    result.textContent = JSON.stringify(changes) === saved ? "已保存" : "还有未保存的调整";
+  } else if (event.data?.type === "video-layout-error") {
+    result.textContent = event.data.message;
+  } else return;
+  pending = null;
+  showElements();
+});
+window.__setupDirector(payload).then(() => {
+  window.workbench.changes(changes);
+  measureLayout();
+  ready = true;
+  checkButton.disabled = false;
+  draw();
+}).catch(error => { result.textContent = "无法载入画面。 " + error.message; });
+</script>
+</html>

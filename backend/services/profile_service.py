@@ -257,9 +257,50 @@ class ProfileMemoryService:
             logger.exception("读取统一画像失败 (user=%s)", safe_log(user_id))
             row = None
 
+        # 读取「关于我」显式自填事实：优先于尚未重新编译的陈旧 overview 字段
+        self_about: dict[str, str] = {}
+        try:
+            for fact in self.fact_repo.list_active_by_source(user_id, "user_about"):
+                k = str(fact.get("key") or "")
+                v = (fact.get("value") or "").strip()
+                if k and v:
+                    self_about[k] = v
+        except Exception:  # pylint: disable=broad-except
+            pass
+
+        self_bg = self_about.get("self_reported_background", "")
+        self_style = self_about.get("self_reported_learning_style", "")
+        if self_about:
+            about_lines: list[str] = []
+            for k, label in (
+                ("self_reported_background", "学习背景"),
+                ("self_reported_goals", "学习目标"),
+                ("self_reported_learning_style", "讲解偏好"),
+                ("self_reported_other", "补充说明"),
+            ):
+                if self_about.get(k):
+                    about_lines.append(f"- {label}：{self_about[k]}")
+            if about_lines:
+                parts.append(
+                    "**用户明确自述（最高优先级，以此为准）**：\n"
+                    + "\n".join(about_lines)
+                )
+
         if row:
-            if row.get("overall_judgement"):
-                parts.append(row["overall_judgement"].strip())
+            from services.mastery_state import looks_like_stale_unassessed_warning
+
+            src_k = (row.get("source_snapshot") or {}).get("knowledge") or {}
+            # 区分「确实有实测薄弱」vs「陈旧的未测验误判」
+            has_verified_weak = (
+                int(src_k.get("verified_weak_nodes", src_k.get("weak_nodes", 0)) or 0)
+                > 0
+            )
+            unassessed_nodes = int(src_k.get("unassessed_nodes") or 0)
+
+            overall_text = (row.get("overall_judgement") or "").strip()
+            # 若用户已自填学习背景且旧总览里尚未体现该背景，避免注入过时的学段判断
+            if overall_text and (not self_bg or self_bg in overall_text):
+                parts.append(overall_text)
             detail_lines: list[str] = []
             interests = row.get("interests") or []
             if interests:
@@ -276,8 +317,25 @@ class ProfileMemoryService:
             ]
             for key, label in field_map:
                 value = (row.get(key) or "").strip()
+                if key == "learning_level" and self_bg:
+                    value = self_bg
+                elif key == "dialogue_preference" and self_style:
+                    value = self_style
+                elif key in ("knowledge_scope", "weakness_summary") and (
+                    not has_verified_weak and looks_like_stale_unassessed_warning(value)
+                ):
+                    # 压制旧版把「未测验默认0.0/0.1」误判为「全薄弱/基础不牢」的陈旧综述
+                    if key == "knowledge_scope" and src_k.get("top_tags"):
+                        value = "近期探索领域：" + "、".join(src_k["top_tags"][:6])
+                    else:
+                        value = ""
                 if value:
                     detail_lines.append(f"**{label}**：{value}")
+            if self_bg or unassessed_nodes > 0 or not has_verified_weak:
+                detail_lines.append(
+                    "**掌握度解读原则**：知识大脑中「未测验」节点的初始低分仅表示尚未在平台做过测验，不代表用户不会；"
+                    "请以用户自述背景作为讲解深度先验，仅在出现实测薄弱或对话暴露误区时才降维补基础。"
+                )
             fact_lines = self._format_facts_snapshot(row.get("facts_snapshot") or [])
             if fact_lines:
                 detail_lines.append("**关键长期事实**：\n" + fact_lines)
@@ -435,6 +493,9 @@ class ProfileMemoryService:
                     "你是用户画像编译助手。基于高可信画像事实和系统统计快照，"
                     "调用 compile_user_profile 工具生成统一画像总览与教学策略技能。"
                     "必须只使用输入中有证据的信息；无法判断的字段写空字符串或空数组。"
+                    "重要原则：必须严格区分「实测薄弱」与「仅探索未测验」——"
+                    "未测验节点默认分低仅代表用户尚未在平台做题，绝不能判为薄弱或基础不牢；"
+                    "当用户有明确自述背景（如学历、专业）时，能力水平必须以自述背景为先验，无实测低分证据时 weakness_summary 留空或仅写已验证错因。"
                     "输出必须是自然中文，禁止混入代码注释、英文解释或推理过程。"
                 ),
             },
@@ -533,16 +594,35 @@ class ProfileMemoryService:
     def _format_source_snapshot(snapshot: dict[str, Any]) -> str:
         knowledge = snapshot.get("knowledge") or {}
         behavior = snapshot.get("learning_behavior") or {}
-        lines = [
-            (
-                "- 知识点：共 {total} 个，已掌握 {mastered} 个，薄弱 {weak} 个，"
+        assessed = knowledge.get("assessed_nodes")
+        unassessed = knowledge.get("unassessed_nodes")
+        verified_weak = knowledge.get(
+            "verified_weak_nodes", knowledge.get("weak_nodes", 0)
+        )
+        avg = knowledge.get("average_mastery")
+        if assessed is not None:
+            avg_part = (
+                f"已校验平均掌握度 {float(avg):.2f}"
+                if assessed > 0 and avg is not None
+                else "暂无测验校验样本（禁止将未测验节点判为薄弱）"
+            )
+            k_line = (
+                f"- 知识点：共 {knowledge.get('total_nodes', 0)} 个"
+                f"（已测验校验 {assessed} 个：已掌握 {knowledge.get('mastered_nodes', 0)} / 实测薄弱 {verified_weak}；"
+                f"仅探索未测验 {unassessed or 0} 个），{avg_part}"
+            )
+        else:
+            k_line = (
+                "- 知识点：共 {total} 个，已掌握 {mastered} 个，实测薄弱 {weak} 个，"
                 "平均掌握度 {avg:.2f}"
             ).format(
                 total=knowledge.get("total_nodes", 0),
                 mastered=knowledge.get("mastered_nodes", 0),
-                weak=knowledge.get("weak_nodes", 0),
-                avg=float(knowledge.get("average_mastery") or 0.0),
-            ),
+                weak=verified_weak,
+                avg=float(avg or 0.0),
+            )
+        lines = [
+            k_line,
             (
                 "- 学习行为：共 {sessions} 次会话，完成 {completed} 次，累计 {minutes} 分钟，"
                 "活跃 {days} 天，活跃日均 {avg_day} 分钟"
@@ -555,23 +635,31 @@ class ProfileMemoryService:
             ),
         ]
         if knowledge.get("top_tags"):
-            lines.append("- 高频领域：" + "、".join(knowledge["top_tags"]))
+            lines.append("- 高频探索领域：" + "、".join(knowledge["top_tags"]))
         if behavior.get("recent_topics"):
             lines.append("- 最近主题：" + "、".join(behavior["recent_topics"]))
         weak_nodes = knowledge.get("recent_weak_nodes") or []
         if weak_nodes:
             lines.append(
-                "- 近期薄弱知识点："
+                "- 近期实测薄弱知识点："
                 + "、".join(
                     f"{x.get('title', '')}({float(x.get('mastery_level') or 0):.2f})"
                     for x in weak_nodes
                     if x.get("title")
                 )
             )
+        unassessed_list = knowledge.get("recent_unassessed_nodes") or []
+        if unassessed_list:
+            lines.append(
+                "- 近期探索过但未测验（熟练度未知，非薄弱）："
+                + "、".join(
+                    x.get("title", "") for x in unassessed_list if x.get("title")
+                )
+            )
         strong_nodes = knowledge.get("recent_strong_nodes") or []
         if strong_nodes:
             lines.append(
-                "- 近期掌握较好知识点："
+                "- 近期已验证掌握知识点："
                 + "、".join(
                     f"{x.get('title', '')}({float(x.get('mastery_level') or 0):.2f})"
                     for x in strong_nodes

@@ -26,7 +26,7 @@ from models.session import MessageArtifacts, MessageSchema, SessionFile
 logger = logging.getLogger(__name__)
 
 #: 生成文件类卡片的工具名
-_CARD_TOOLS = ("generate_html_card", "generate_interactive_viz")
+_CARD_TOOLS = ("generate_html_card", "generate_interactive_viz", "generate_micro_video")
 
 
 class TurnCollector:
@@ -96,11 +96,18 @@ class TurnCollector:
         if not isinstance(result, str) or result.startswith("Error"):
             return None
 
+        parsed_title = ""
         try:
             if tool_name == "generate_html_card":
                 # 返回 JSON {file_id, script}
                 file_id = json.loads(result).get("file_id", "")
                 file_type = "html_card"
+            elif tool_name == "generate_micro_video":
+                # 返回 JSON {lesson_id, title, status, mode}
+                parsed = json.loads(result)
+                file_id = parsed.get("lesson_id", "")
+                parsed_title = str(parsed.get("title") or "").strip()
+                file_type = "micro_video"
             else:
                 # generate_interactive_viz 返回纯 viz_id
                 file_id = result.strip()
@@ -112,7 +119,11 @@ class TurnCollector:
         if not file_id:
             return None
 
-        title = params.get("title", "")
+        title = (
+            str(params.get("title") or "").strip()
+            or parsed_title
+            or str(params.get("topic") or "").strip()
+        )
         self._put_file(index, file_id, title, file_type)
         return file_created(
             file_id=file_id, title=title, file_type=file_type, index=index

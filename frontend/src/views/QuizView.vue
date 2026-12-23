@@ -35,10 +35,233 @@
       </div>
     </div>
 
-    <!-- ══ 配置栏 ══ -->
-    <div class="config-bar card">
+    <!-- ══ 模式切换栏 ══ -->
+    <div class="quiz-mode-tabs" role="tablist">
+      <button
+        role="tab"
+        class="qm-tab"
+        :class="{ active: quizMode === 'free' }"
+        @click="switchMode('free')"
+      >
+        自由刷题
+      </button>
+      <button
+        role="tab"
+        class="qm-tab"
+        :class="{ active: quizMode === 'review' }"
+        @click="switchMode('review')"
+      >
+        今日智能复习
+        <span
+          v-if="reviewMeta.dueCount + reviewMeta.mistakeTotal > 0"
+          class="qm-badge"
+        >
+          {{
+            Math.min(
+              reviewPlan.length || 5,
+              reviewMeta.dueCount + reviewMeta.mistakeTotal,
+            )
+          }}
+        </span>
+      </button>
+      <button
+        role="tab"
+        class="qm-tab"
+        :class="{ active: quizMode === 'mistakes' }"
+        @click="switchMode('mistakes')"
+      >
+        错题本
+        <span v-if="mistakes.length > 0" class="qm-badge qm-badge--red">
+          {{ mistakes.length }}
+        </span>
+      </button>
+    </div>
+
+    <!-- ══ 今日智能复习队列面板 ══ -->
+    <div v-if="quizMode === 'review'" class="review-banner card">
+      <div class="rb-head">
+        <div>
+          <div class="rb-title">
+            {{
+              reviewActive
+                ? `智能连刷进行中 · 第 ${Math.min(reviewIndex + 1, reviewPlan.length)} / ${reviewPlan.length} 题`
+                : "今日智能复习（SM-2 到期 + 错题攻坚 + 薄弱节点）"
+            }}
+          </div>
+          <p class="rb-sub">
+            {{
+              reviewActive && currentReviewItem
+                ? `当前目标：${currentReviewItem.title}（${currentReviewItem.reason}） · 做当前题时后台自动预备下一题`
+                : `待复习到期节点 ${reviewMeta.dueCount} 个 · 活跃错题 ${reviewMeta.mistakeTotal} 道 · 连刷过程自动预取下一题，零等待切题`
+            }}
+          </p>
+        </div>
+        <div class="rb-actions">
+          <div class="type-btns">
+            <button
+              v-for="m in effortModes"
+              :key="m.value"
+              class="type-btn"
+              :class="{ active: effortMode === m.value }"
+              :title="m.hint"
+              @click="effortMode = m.value"
+            >
+              {{ m.label }}
+            </button>
+          </div>
+          <button
+            v-if="!reviewActive"
+            class="btn btn-primary"
+            :disabled="loadingReview || reviewPlan.length === 0 || generating"
+            @click="startSmartReview"
+          >
+            {{
+              loadingReview ? "规划中..." : `开始 ${reviewPlan.length} 题连刷`
+            }}
+          </button>
+          <button v-else class="btn btn-ghost" @click="resetSmartReview">
+            重新规划
+          </button>
+        </div>
+      </div>
+
+      <div v-if="reviewPlan.length > 0" class="rb-queue">
+        <div
+          v-for="(item, idx) in reviewPlan"
+          :key="item.node_id + '-' + idx"
+          class="rb-pill"
+          :class="{
+            active: reviewActive && idx === reviewIndex && !reviewFinished,
+            done: reviewActive && idx < reviewIndex,
+          }"
+        >
+          <span class="rb-pill-idx">{{ idx + 1 }}</span>
+          <span class="rb-pill-title">{{ item.title }}</span>
+          <span class="rb-pill-reason">{{ item.reason }}</span>
+        </div>
+      </div>
+      <div v-else-if="!loadingReview" class="rb-empty">
+        暂无知识节点可供复习，请先在对话或视频学习中点亮一些知识节点。
+      </div>
+    </div>
+
+    <!-- ══ 智能复习完成总结卡片 ══ -->
+    <div
+      v-if="quizMode === 'review' && reviewFinished"
+      class="review-done card"
+    >
+      <div class="rd-icon">🎉</div>
+      <h2 class="rd-title">本组智能复习完成！</h2>
+      <p class="rd-desc">
+        共完成 {{ reviewSessionResults.length }} 题，答对
+        {{ reviewSessionResults.filter((r) => r.correct).length }} 题（正确率
+        {{
+          reviewSessionResults.length
+            ? Math.round(
+                (reviewSessionResults.filter((r) => r.correct).length /
+                  reviewSessionResults.length) *
+                  100,
+              )
+            : 0
+        }}%），知识大脑记忆曲线已全部更新。
+      </p>
+      <div class="rd-actions">
+        <button class="btn btn-primary" @click="reloadAndStartReview">
+          再来一组 5 题
+        </button>
+        <button
+          v-if="mistakes.length > 0"
+          class="btn btn-ghost"
+          @click="switchMode('mistakes')"
+        >
+          去错题本复盘（{{ mistakes.length }}）
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ 错题本列表 ══ -->
+    <div
+      v-if="quizMode === 'mistakes' && !currentQuiz && !generating"
+      class="mistakes-panel"
+    >
+      <div v-if="loadingMistakes" class="empty-state">
+        <div class="empty-title">正在加载错题本…</div>
+      </div>
+      <div v-else-if="mistakes.length === 0" class="empty-state">
+        <div class="empty-icon">✨</div>
+        <div class="empty-title">暂无待攻克错题</div>
+        <div class="empty-desc">
+          刷题时答错或低于 60 分的题目会自动收录在这里；重做答对后自动移出
+        </div>
+        <button
+          class="btn btn-primary"
+          style="margin-top: 12px"
+          @click="switchMode('review')"
+        >
+          去今日智能复习
+        </button>
+      </div>
+      <div v-else class="mistakes-list">
+        <article
+          v-for="m in mistakes"
+          :key="m.question_id"
+          class="mistake-card card"
+        >
+          <div class="mc-head">
+            <span class="badge badge-brand">{{
+              typeLabelOf(m.quiz_type)
+            }}</span>
+            <span
+              class="diff-badge"
+              :class="`diff-${m.difficulty || 'medium'}`"
+            >
+              {{ diffLabelOf(m.difficulty) }}
+            </span>
+            <span class="node-tag">{{ m.node_title }}</span>
+            <span class="mc-time">{{ formatAnsweredAt(m.answered_at) }}</span>
+          </div>
+          <div class="mc-question" v-html="renderMd(m.question)" />
+          <div class="mc-compare">
+            <div class="mc-ans mc-ans--wrong">
+              <span class="mc-ans-lbl">上次作答：</span>
+              <span>{{ formatUserAnswer(m) }}</span>
+            </div>
+            <div class="mc-ans mc-ans--right">
+              <span class="mc-ans-lbl">正确答案：</span>
+              <span v-html="renderMd(m.correct_answer)" />
+            </div>
+          </div>
+          <div v-if="m.comment" class="mc-comment">
+            <strong>AI 批改：</strong>{{ m.comment }}
+          </div>
+          <div
+            v-else-if="m.explanation"
+            class="mc-exp"
+            v-html="renderMd(m.explanation)"
+          />
+          <div class="mc-actions">
+            <button
+              class="btn btn-primary btn-sm"
+              :disabled="generating"
+              @click="redoMistake(m)"
+            >
+              🔄 立即重做
+            </button>
+            <button
+              class="btn btn-ghost btn-sm"
+              @click="askAiTutorAbout(m, m.node_title, m.user_answer)"
+            >
+              💬 带这题问 AI 导师
+            </button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- ══ 配置栏（自由刷题模式） ══ -->
+    <div v-if="quizMode === 'free'" class="config-bar card">
       <!-- 节点选择 -->
-      <div class="config-section">
+      <div class="config-section config-section--node">
         <div class="config-label">知识节点</div>
         <!-- 加载中 -->
         <div v-if="loadingNodes" class="loading-nodes">
@@ -230,8 +453,6 @@
         </div>
       </div>
 
-      <div class="config-divider" />
-
       <!-- 操作 -->
       <div class="config-section config-section--action">
         <button
@@ -267,12 +488,73 @@
       </div>
     </div>
 
-    <!-- ══ 空状态 ══ -->
-    <div v-if="!currentQuiz && !generating && !genError" class="empty-state">
-      <div class="empty-icon">🎯</div>
-      <div class="empty-title">选择一个知识节点，开始练习</div>
-      <div class="empty-desc">
-        Agent 会根据节点内容和你的掌握程度，智能出题帮你巩固记忆
+    <!-- ══ 待开考 / 空状态（自由刷题模式） ══ -->
+    <div
+      v-if="quizMode === 'free' && !currentQuiz && !generating && !genError"
+      class="quiz-prestart"
+    >
+      <div v-if="selectedNode" class="quiz-ready-card card">
+        <div class="qr-meta">
+          <span class="qr-pill">
+            <span
+              class="chip-dot"
+              :style="{ background: masteryColor(selectedNode.mastery_level) }"
+            />
+            当前已选节点
+          </span>
+          <span
+            class="qr-mastery"
+            :style="{ color: masteryColor(selectedNode.mastery_level) }"
+          >
+            掌握度 {{ Math.round((selectedNode.mastery_level || 0) * 100) }}%
+          </span>
+          <span class="qr-config-pill">
+            {{ selectedQuizTypeLabel }} · {{ selectedEffortLabel }}
+          </span>
+        </div>
+        <h2 class="qr-title">{{ selectedNode.title }}</h2>
+        <p class="qr-desc">
+          {{
+            selectedNode.description ||
+            "Agent 将结合该知识节点的核心概念与你的当前掌握度，生成一道有针对性的练习题。"
+          }}
+        </p>
+        <div class="qr-actions">
+          <button
+            class="btn btn-primary"
+            :disabled="generating"
+            @click="startQuiz"
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+            开始出题
+          </button>
+          <button
+            v-if="reviewMeta.dueCount + reviewMeta.mistakeTotal > 0"
+            class="btn btn-ghost"
+            @click="switchMode('review')"
+          >
+            今日智能复习（{{ reviewMeta.dueCount + reviewMeta.mistakeTotal }}）
+          </button>
+          <button class="btn btn-ghost" @click="toggleDropdown">
+            切换知识点
+          </button>
+        </div>
+      </div>
+      <div v-else class="empty-state">
+        <div class="empty-icon">🎯</div>
+        <div class="empty-title">选择一个知识节点，开始练习</div>
+        <div class="empty-desc">
+          Agent 会根据节点内容与掌握度智能出题，帮你巩固记忆
+        </div>
       </div>
     </div>
 
@@ -309,7 +591,16 @@
       >
         <!-- 卡片头部 -->
         <div class="q-header">
-          <span class="badge badge-brand">{{ quizTypeLabel }}</span>
+          <span class="badge badge-brand">{{ currentQuizTypeLabel }}</span>
+          <span
+            class="diff-badge"
+            :class="`diff-${currentQuiz.difficulty || 'medium'}`"
+          >
+            {{ diffLabelOf(currentQuiz.difficulty) }}
+          </span>
+          <span v-if="retryingMistake" class="badge badge-yellow">
+            错题重做
+          </span>
           <span class="node-tag">
             <svg
               width="10"
@@ -324,9 +615,19 @@
                 d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"
               />
             </svg>
-            {{ selectedNodeTitle }}
+            {{ currentQuizNodeTitle }}
           </span>
-          <div class="q-timer" :class="{ warning: timeLeft < 15 }">
+          <button
+            type="button"
+            class="q-timer q-timer-btn"
+            :class="{ warning: timedChallenge && timeLeft < 15 }"
+            :title="
+              timedChallenge
+                ? '当前为限时挑战模式，点击切换为温和正向计时'
+                : '当前为正向计时（不会超时强判错），点击切换为限时挑战'
+            "
+            @click="toggleTimedChallenge"
+          >
             <svg
               width="11"
               height="11"
@@ -338,8 +639,12 @@
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
             </svg>
-            {{ timeLeft }}s
-          </div>
+            {{
+              timedChallenge
+                ? `限时 ${timeLeft}s`
+                : `用时 ${formatElapsed(questionElapsed)}`
+            }}
+          </button>
         </div>
 
         <!-- 题目正文 -->
@@ -507,6 +812,11 @@
                 {{ submitResult.is_correct ? "✓ 回答正确" : "✗ 回答错误" }}
               </span>
             </div>
+            <!-- 主观题：AI 个性化批改评语 -->
+            <div v-if="submitResult.comment" class="aa-comment">
+              <span class="aa-label">AI 批改评语：</span>
+              <span>{{ submitResult.comment }}</span>
+            </div>
             <!-- 主观题：参考答案 -->
             <div v-if="isSubjective" class="aa-ref">
               <span class="aa-label">参考答案：</span>
@@ -596,9 +906,30 @@
           </button>
           <button
             v-if="answered"
+            class="btn btn-ghost"
+            @click="
+              askAiTutorAbout(
+                currentQuiz,
+                currentQuizNodeTitle,
+                currentUserAnswerText,
+              )
+            "
+          >
+            💬 带这题问 AI 导师
+          </button>
+          <button
+            v-if="answered && quizMode === 'mistakes'"
             class="btn btn-primary"
             style="margin-left: auto"
-            @click="startQuiz"
+            @click="backToMistakes"
+          >
+            返回错题本
+          </button>
+          <button
+            v-else-if="answered"
+            class="btn btn-primary"
+            style="margin-left: auto"
+            @click="goNextQuestion"
           >
             <svg
               width="13"
@@ -611,7 +942,7 @@
               <polyline points="23 4 23 10 17 10" />
               <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
             </svg>
-            下一题
+            {{ nextButtonLabel }}
           </button>
         </div>
 
@@ -654,8 +985,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
-import { useRoute } from "vue-router";
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { nodeApi } from "@/api/nodes.js";
 import { quizApi } from "@/api/quizzes.js";
 import { renderMd } from "@/composables/useMarkdown.js";
@@ -673,6 +1004,24 @@ function stripLabel(opt) {
 }
 
 const route = useRoute();
+const router = useRouter();
+
+// ── 刷题顶层模式：free | review | mistakes ──────────────────
+const quizMode = ref("free");
+const mistakes = ref([]);
+const loadingMistakes = ref(false);
+const retryingMistake = ref(false);
+
+const reviewPlan = ref([]);
+const reviewMeta = ref({ dueCount: 0, mistakeTotal: 0 });
+const loadingReview = ref(false);
+const reviewActive = ref(false);
+const reviewIndex = ref(0);
+const reviewFinished = ref(false);
+const reviewSessionResults = ref([]);
+const currentReviewItem = computed(
+  () => reviewPlan.value[reviewIndex.value] || null,
+);
 
 // ── 节点列表 ──────────────────────────────────────────────────
 const nodes = ref([]);
@@ -684,11 +1033,11 @@ async function loadNodes() {
   try {
     const list = await nodeApi.getAll();
     nodes.value = list || [];
-    // 优先选中从图谱跳转带来的 nodeId，否则默认选掌握度最低的节点
+    // 兼容从知识大脑(?nodeId=)与视频学习(?node_id=)跳转带来的节点 ID
     if (nodes.value.length > 0) {
-      const fromGraph = route.query.nodeId;
-      if (fromGraph && nodes.value.find((n) => n.id === fromGraph)) {
-        selectedNodeId.value = fromGraph;
+      const fromQuery = String(route.query.node_id || route.query.nodeId || "");
+      if (fromQuery && nodes.value.find((n) => n.id === fromQuery)) {
+        selectedNodeId.value = fromQuery;
       } else if (!selectedNodeId.value) {
         const sorted = [...nodes.value].sort(
           (a, b) => (a.mastery_level || 0) - (b.mastery_level || 0),
@@ -761,6 +1110,8 @@ function onClickOutside(e) {
 onMounted(() => {
   document.addEventListener("mousedown", onClickOutside);
   loadEffortModes();
+  loadMistakes();
+  loadReviewPlan();
 });
 onUnmounted(() => {
   document.removeEventListener("mousedown", onClickOutside);
@@ -783,6 +1134,9 @@ const quizTypes = [
   { val: "open_ended", label: "简答题" },
 ];
 const quizType = ref("multiple_choice");
+const selectedQuizTypeLabel = computed(
+  () => quizTypes.find((t) => t.val === quizType.value)?.label || "选择题",
+);
 
 // ── 出题模式（思考强度）──────────────────────────────────────
 // 出题走推理模型时，思考强度对耗时影响极大（实测 2 秒 ~ 5 分钟），
@@ -794,6 +1148,11 @@ const effortModes = ref([
   { value: "quality", label: "深度", hint: "1~2 分钟 · 题目更有深度" },
 ]);
 const effortMode = ref("balanced");
+const selectedEffortLabel = computed(
+  () =>
+    effortModes.value.find((m) => m.value === effortMode.value)?.label ||
+    "均衡",
+);
 
 const currentModeHint = computed(
   () => effortModes.value.find((m) => m.value === effortMode.value)?.hint || "",
@@ -821,8 +1180,188 @@ const isSubjective = computed(
     currentQuiz.value?.quiz_type === "open_ended",
 );
 
-const quizTypeLabel = computed(() => {
-  return quizTypes.find((t) => t.val === quizType.value)?.label || "选择题";
+const currentQuizTypeLabel = computed(() =>
+  typeLabelOf(currentQuiz.value?.quiz_type || quizType.value),
+);
+
+const currentQuizNodeTitle = computed(() => {
+  const nid = currentQuiz.value?.node_id || selectedNodeId.value;
+  return (
+    nodes.value.find((n) => n.id === nid)?.title ||
+    currentReviewItem.value?.title ||
+    selectedNodeTitle.value
+  );
+});
+
+const currentUserAnswerText = computed(() => {
+  if (!currentQuiz.value) return "";
+  if (
+    currentQuiz.value.quiz_type === "multiple_choice" &&
+    selected.value !== null
+  ) {
+    return (
+      currentQuiz.value.options?.[selected.value] ||
+      String.fromCharCode(65 + selected.value)
+    );
+  }
+  if (
+    currentQuiz.value.quiz_type === "true_false" &&
+    judgeAnswer.value !== null
+  ) {
+    return judgeAnswer.value ? "正确" : "错误";
+  }
+  return subjectiveAnswer.value.trim();
+});
+
+function typeLabelOf(type) {
+  return quizTypes.find((t) => t.val === type)?.label || "选择题";
+}
+
+function diffLabelOf(diff) {
+  return { easy: "基础", medium: "进阶", hard: "挑战" }[diff] || "进阶";
+}
+
+function formatElapsed(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m}:${String(r).padStart(2, "0")}` : `${r}s`;
+}
+
+function formatAnsweredAt(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("zh-CN", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatUserAnswer(m) {
+  if (!m.user_answer || m.user_answer === "__timeout__") return "超时未答";
+  if (m.quiz_type === "true_false") {
+    return m.user_answer === "true"
+      ? "正确"
+      : m.user_answer === "false"
+        ? "错误"
+        : m.user_answer;
+  }
+  return m.user_answer;
+}
+
+async function loadMistakes() {
+  loadingMistakes.value = true;
+  try {
+    const res = await quizApi.mistakes(40);
+    mistakes.value = res?.items || [];
+  } catch {
+    mistakes.value = [];
+  } finally {
+    loadingMistakes.value = false;
+  }
+}
+
+async function loadReviewPlan() {
+  loadingReview.value = true;
+  try {
+    const res = await quizApi.reviewPlan(5);
+    reviewPlan.value = res?.items || [];
+    reviewMeta.value = {
+      dueCount: Number(res?.due_count || 0),
+      mistakeTotal: Number(res?.mistake_total || 0),
+    };
+  } catch {
+    reviewPlan.value = [];
+  } finally {
+    loadingReview.value = false;
+  }
+}
+
+function switchMode(mode) {
+  if (quizMode.value === mode) return;
+  quizMode.value = mode;
+  clearPrefetch();
+  retryingMistake.value = false;
+  genError.value = "";
+  if (mode === "mistakes") {
+    currentQuiz.value = null;
+    clearInterval(timer);
+    loadMistakes();
+  } else if (mode === "review") {
+    if (!reviewActive.value) {
+      currentQuiz.value = null;
+      clearInterval(timer);
+      loadReviewPlan();
+    }
+  } else {
+    reviewActive.value = false;
+    reviewFinished.value = false;
+  }
+}
+
+function backToMistakes() {
+  currentQuiz.value = null;
+  retryingMistake.value = false;
+  clearInterval(timer);
+  loadMistakes();
+}
+
+function askAiTutorAbout(quizObj, nodeTitle, userAns) {
+  const qText = String(quizObj?.question || "")
+    .replace(/\s+/g, " ")
+    .slice(0, 180);
+  const ansPart = userAns
+    ? `，我答的是「${String(userAns).slice(0, 60)}」`
+    : "";
+  const rightPart = quizObj?.correct_answer
+    ? `，参考答案是「${String(quizObj.correct_answer).slice(0, 80)}」`
+    : "";
+  const prompt = `帮我讲透「${nodeTitle || "这个知识点"}」的这道题：${qText}${ansPart}${rightPart}。我为什么会混淆？请用直观方式帮我理清。`;
+  router.push({ path: "/chat", query: { topic: prompt } });
+}
+
+// ── 后台静默预取下一题（让切下一题达到 0 秒瞬出） ──────────────
+let prefetchToken = 0;
+const prefetched = ref(null); // { key, promise, data }
+
+function clearPrefetch() {
+  prefetchToken++;
+  prefetched.value = null;
+}
+
+function prefetchNext(nodeId, qType, mode = effortMode.value) {
+  if (!nodeId) return;
+  const token = ++prefetchToken;
+  const key = `${nodeId}|${qType}|${mode}`;
+  const entry = { key, data: null, promise: null };
+  entry.promise = quizApi
+    .generate(nodeId, qType, null, mode)
+    .then((quiz) => {
+      if (token === prefetchToken) {
+        entry.data = quiz;
+      }
+      return quiz;
+    })
+    .catch(() => null);
+  prefetched.value = entry;
+}
+
+watch([selectedNodeId, quizType, effortMode], () => {
+  if (quizMode.value === "free") clearPrefetch();
+});
+
+const nextPrefetchReady = computed(() => Boolean(prefetched.value?.data));
+const nextButtonLabel = computed(() => {
+  if (quizMode.value === "review" && reviewActive.value) {
+    if (reviewIndex.value + 1 >= reviewPlan.value.length) return "完成本组复习";
+    return nextPrefetchReady.value
+      ? `⚡ 下一题（${reviewIndex.value + 2}/${reviewPlan.value.length}）`
+      : `下一题（${reviewIndex.value + 2}/${reviewPlan.value.length}）`;
+  }
+  return nextPrefetchReady.value ? "⚡ 下一题（已预备）" : "下一题";
 });
 
 // ── 题目状态 ──────────────────────────────────────────────────
@@ -849,50 +1388,73 @@ const correctCount = ref(0);
 const wrongCount = ref(0);
 const totalCount = computed(() => correctCount.value + wrongCount.value);
 
-// ── 计时器 ────────────────────────────────────────────────────
+// ── 计时器（默认温和正向计时，可选切换限时挑战） ──────────────
+const timedChallenge = ref(false);
+const questionElapsed = ref(0);
 const timeLeft = ref(60);
 let timer = null;
 
+function limitForQuiz(qType) {
+  return qType === "open_ended" ? 300 : qType === "fill_in" ? 120 : 60;
+}
+
 function startTimer() {
   clearInterval(timer);
-  // 主观题给更多时间
-  timeLeft.value =
-    quizType.value === "open_ended"
-      ? 300
-      : quizType.value === "fill_in"
-        ? 120
-        : 60;
+  questionElapsed.value = 0;
+  timeLeft.value = limitForQuiz(currentQuiz.value?.quiz_type || quizType.value);
   timer = setInterval(() => {
-    if (timeLeft.value > 0) {
-      timeLeft.value--;
-    } else {
-      clearInterval(timer);
-      // 超时自动提交错误
-      if (!answered.value && currentQuiz.value) {
-        autoSubmitTimeout();
+    questionElapsed.value++;
+    if (timedChallenge.value) {
+      if (timeLeft.value > 0) {
+        timeLeft.value--;
+      } else {
+        clearInterval(timer);
+        if (!answered.value && currentQuiz.value) {
+          autoSubmitTimeout();
+        }
       }
     }
   }, 1000);
 }
 
-async function autoSubmitTimeout() {
-  answered.value = true;
-  wrongCount.value++;
-  try {
-    submitResult.value = await quizApi.submit(
-      currentQuiz.value.id,
-      "__timeout__",
-    );
-  } catch (e) {
-    console.error("自动提交超时失败", e);
-    submitResult.value = { is_correct: false };
+function toggleTimedChallenge() {
+  timedChallenge.value = !timedChallenge.value;
+  if (timedChallenge.value && !answered.value) {
+    const limit = limitForQuiz(currentQuiz.value?.quiz_type || quizType.value);
+    timeLeft.value = Math.max(10, limit - questionElapsed.value);
   }
 }
 
-// ── 出题 ──────────────────────────────────────────────────────
-async function startQuiz() {
-  if (!selectedNodeId.value || generating.value) return;
-  generating.value = true;
+function applyMasteryUpdate(nodeId, result) {
+  if (!nodeId || !result) return;
+  const idx = nodes.value.findIndex((n) => n.id === nodeId);
+  if (idx >= 0) {
+    const cur = nodes.value[idx];
+    const nextLevel =
+      typeof result.new_mastery === "number"
+        ? result.new_mastery
+        : Math.max(
+            0,
+            Math.min(
+              1,
+              (cur.mastery_level || 0) + Number(result.mastery_delta || 0),
+            ),
+          );
+    nodes.value[idx] = { ...cur, mastery_level: nextLevel };
+  }
+  if (quizMode.value === "review" && reviewActive.value) {
+    const ok =
+      currentQuiz.value?.quiz_type === "fill_in" ||
+      currentQuiz.value?.quiz_type === "open_ended"
+        ? (result.score || 0) >= 0.6
+        : Boolean(result.is_correct);
+    reviewSessionResults.value.push({ nodeId, correct: ok });
+  }
+  // 静默刷新错题本计数（答对错题自动移出，答错自动收录）
+  loadMistakes();
+}
+
+function resetQuestionState() {
   genError.value = "";
   currentQuiz.value = null;
   answered.value = false;
@@ -903,21 +1465,40 @@ async function startQuiz() {
   submitResult.value = null;
   showHint.value = false;
   clearInterval(timer);
+}
 
-  // 出题可能耗时数十秒，用计时器给出「已等待 Ns」的实时反馈
+async function fetchOrUsePrefetched(nodeId, qType, mode = effortMode.value) {
+  const key = `${nodeId}|${qType}|${mode}`;
+  if (prefetched.value && prefetched.value.key === key) {
+    const cached = prefetched.value;
+    prefetched.value = null;
+    const hit = cached.data || (await cached.promise);
+    if (hit) return hit;
+  }
+  return quizApi.generate(nodeId, qType, null, mode);
+}
+
+// ── 出题（自由刷题） ──────────────────────────────────────────
+async function startQuiz() {
+  if (!selectedNodeId.value || generating.value) return;
+  retryingMistake.value = false;
+  generating.value = true;
+  resetQuestionState();
+
   elapsedSec.value = 0;
   clearInterval(elapsedTimer);
   elapsedTimer = setInterval(() => elapsedSec.value++, 1000);
 
   try {
-    const quiz = await quizApi.generate(
+    const quiz = await fetchOrUsePrefetched(
       selectedNodeId.value,
       quizType.value,
-      null,
       effortMode.value,
     );
     currentQuiz.value = quiz;
     startTimer();
+    // 静默预取同配置的下一题，点「下一题」直接瞬出
+    prefetchNext(selectedNodeId.value, quizType.value, effortMode.value);
   } catch (e) {
     genError.value = e.message || "出题失败，请重试";
   } finally {
@@ -926,13 +1507,135 @@ async function startQuiz() {
   }
 }
 
+// ── 今日智能连刷 ──────────────────────────────────────────────
+async function loadReviewQuestionAt(idx) {
+  const item = reviewPlan.value[idx];
+  if (!item) {
+    reviewFinished.value = true;
+    currentQuiz.value = null;
+    clearInterval(timer);
+    loadReviewPlan();
+    return;
+  }
+  reviewIndex.value = idx;
+  selectedNodeId.value = item.node_id;
+  generating.value = true;
+  resetQuestionState();
+
+  elapsedSec.value = 0;
+  clearInterval(elapsedTimer);
+  elapsedTimer = setInterval(() => elapsedSec.value++, 1000);
+
+  try {
+    const quiz = await fetchOrUsePrefetched(
+      item.node_id,
+      item.recommended_type || "multiple_choice",
+      effortMode.value,
+    );
+    currentQuiz.value = quiz;
+    startTimer();
+    const nextItem = reviewPlan.value[idx + 1];
+    if (nextItem) {
+      prefetchNext(
+        nextItem.node_id,
+        nextItem.recommended_type || "multiple_choice",
+        effortMode.value,
+      );
+    }
+  } catch (e) {
+    genError.value = e.message || "出题失败，请重试";
+  } finally {
+    clearInterval(elapsedTimer);
+    generating.value = false;
+  }
+}
+
+async function startSmartReview() {
+  if (reviewPlan.value.length === 0) return;
+  clearPrefetch();
+  reviewActive.value = true;
+  reviewFinished.value = false;
+  reviewSessionResults.value = [];
+  await loadReviewQuestionAt(0);
+}
+
+function resetSmartReview() {
+  clearPrefetch();
+  reviewActive.value = false;
+  reviewFinished.value = false;
+  reviewSessionResults.value = [];
+  currentQuiz.value = null;
+  clearInterval(timer);
+  loadReviewPlan();
+}
+
+async function reloadAndStartReview() {
+  await loadReviewPlan();
+  if (reviewPlan.value.length > 0) {
+    await startSmartReview();
+  }
+}
+
+async function goNextQuestion() {
+  if (quizMode.value === "review" && reviewActive.value) {
+    await loadReviewQuestionAt(reviewIndex.value + 1);
+  } else {
+    await startQuiz();
+  }
+}
+
+// ── 错题立即重做（零等待） ────────────────────────────────────
+async function redoMistake(m) {
+  if (!m?.question_id || generating.value) return;
+  generating.value = true;
+  retryingMistake.value = true;
+  resetQuestionState();
+  try {
+    const quiz = await quizApi.retryQuestion(m.question_id);
+    currentQuiz.value = quiz;
+    startTimer();
+  } catch (e) {
+    genError.value = e.message || "加载错题失败";
+    retryingMistake.value = false;
+  } finally {
+    generating.value = false;
+  }
+}
+
+async function autoSubmitTimeout() {
+  answered.value = true;
+  wrongCount.value++;
+  try {
+    submitResult.value = await quizApi.submit(
+      currentQuiz.value.id,
+      "__timeout__",
+    );
+    applyMasteryUpdate(currentQuiz.value.node_id, submitResult.value);
+  } catch (e) {
+    console.error("自动提交超时失败", e);
+    submitResult.value = { is_correct: false };
+  }
+}
+
 // ── 答题（选择题）────────────────────────────────────────────
 function isCorrectOption(i) {
   if (!currentQuiz.value || !submitResult.value) return false;
-  const correct = currentQuiz.value.correct_answer;
-  // correct_answer 可能是 "A"/"B"/"C"/"D" 或 index
+  if (typeof submitResult.value.correct_index === "number") {
+    return i === submitResult.value.correct_index;
+  }
+  const correct =
+    submitResult.value.correct_answer ?? currentQuiz.value.correct_answer;
   if (typeof correct === "number") return i === correct;
-  return String.fromCharCode(65 + i) === correct.toUpperCase();
+  const ca = String(correct ?? "").trim();
+  if (!ca) return false;
+  if (ca.length === 1 && "ABCD".includes(ca.toUpperCase())) {
+    return String.fromCharCode(65 + i) === ca.toUpperCase();
+  }
+  if (/^[A-Da-d]\s*[.、）)：:\s]/.test(ca)) {
+    return String.fromCharCode(65 + i) === ca[0].toUpperCase();
+  }
+  const opt = currentQuiz.value.options?.[i];
+  return stripLabel(opt).toLowerCase() === ca.toLowerCase();
 }
 
 function getOptionClass(i) {
@@ -957,6 +1660,7 @@ async function selectOption(i) {
     submitResult.value = await quizApi.submit(currentQuiz.value.id, answerStr);
     if (submitResult.value.is_correct) correctCount.value++;
     else wrongCount.value++;
+    applyMasteryUpdate(currentQuiz.value.node_id, submitResult.value);
   } catch (e) {
     console.log(e);
     // 本地判断兜底
@@ -1002,6 +1706,7 @@ async function selectJudge(val) {
     );
     if (submitResult.value.is_correct) correctCount.value++;
     else wrongCount.value++;
+    applyMasteryUpdate(currentQuiz.value.node_id, submitResult.value);
   } catch (e) {
     console.log(e);
     const correct = currentQuiz.value.correct_answer;
@@ -1033,6 +1738,7 @@ async function submitSubjective() {
     const score = submitResult.value.score || 0;
     if (score >= 0.6) correctCount.value++;
     else wrongCount.value++;
+    applyMasteryUpdate(currentQuiz.value.node_id, submitResult.value);
   } catch (e) {
     // 兜底：直接标记已答，不计分
     console.log("submitSubjective error:", e);
@@ -1111,7 +1817,8 @@ async function submitSubjective() {
 .config-bar {
   display: flex;
   align-items: flex-start;
-  gap: 0;
+  row-gap: 14px;
+  column-gap: 0;
   padding: 16px 20px;
   flex-wrap: wrap;
 }
@@ -1122,12 +1829,18 @@ async function submitSubjective() {
   flex: 1;
   min-width: 0;
 }
+.config-section--node {
+  flex: 1 1 220px;
+  min-width: 210px;
+  max-width: 300px;
+}
 .config-section--sm {
   flex: 0 0 auto;
 }
 .config-section--action {
   flex: 0 0 auto;
   align-self: flex-end;
+  margin-left: auto;
 }
 .config-label {
   font-size: 10px;
@@ -1135,6 +1848,8 @@ async function submitSubjective() {
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .config-divider {
   width: 1px;
@@ -1206,7 +1921,8 @@ async function submitSubjective() {
 /* Node dropdown */
 .node-dropdown {
   position: relative;
-  width: 260px;
+  width: 100%;
+  max-width: 280px;
 }
 .nd-trigger {
   width: 100%;
@@ -1392,6 +2108,7 @@ async function submitSubjective() {
 /* Type buttons */
 .type-btns {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .type-btn {
@@ -1404,6 +2121,7 @@ async function submitSubjective() {
   color: var(--text-secondary);
   cursor: pointer;
   transition: var(--transition);
+  white-space: nowrap;
 }
 
 /* 出题模式：当前所选模式的耗时提示，紧随标签展示。
@@ -1769,6 +2487,15 @@ async function submitSubjective() {
   font-weight: 600;
   color: var(--brand-light);
 }
+.aa-agent .agent-avatar {
+  border-radius: 50%;
+  background: var(--gradient-brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.28);
+}
 .result-badge {
   font-size: 12px;
   font-weight: 600;
@@ -1907,6 +2634,336 @@ async function submitSubjective() {
 .spin-icon {
   animation: spin 0.8s linear infinite;
 }
+
+/* ── 模式切换栏 ── */
+.quiz-mode-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+.qm-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--transition);
+}
+.qm-tab:hover {
+  color: var(--text-primary);
+}
+.qm-tab.active {
+  background: var(--brand-dim);
+  color: var(--brand-light);
+  font-weight: 600;
+}
+.qm-badge {
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: rgba(99, 102, 241, 0.2);
+  color: var(--brand-light);
+  font-size: 11px;
+  font-weight: 700;
+}
+.qm-badge--red {
+  background: rgba(239, 68, 68, 0.16);
+  color: var(--red);
+}
+
+/* ── 难度徽章与可切换计时器 ── */
+.diff-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.diff-easy {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--green);
+}
+.diff-medium {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+}
+.diff-hard {
+  background: rgba(239, 68, 68, 0.14);
+  color: var(--red);
+}
+.q-timer-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-hover);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.q-timer-btn:hover {
+  border-color: var(--border-active);
+  color: var(--text-primary);
+}
+
+/* ── AI 个性化评语 ── */
+.aa-comment {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border-left: 3px solid var(--brand-light);
+  background: rgba(99, 102, 241, 0.08);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+/* ── 今日智能复习面板 ── */
+.review-banner {
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+.rb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.rb-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.rb-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.rb-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rb-queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.rb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-hover);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.rb-pill.active {
+  border-color: var(--brand-light);
+  background: var(--brand-dim);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.rb-pill.done {
+  opacity: 0.65;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+.rb-pill-idx {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.rb-pill-reason {
+  font-size: 11px;
+  color: var(--brand-light);
+  white-space: nowrap;
+}
+.rb-empty {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.review-done {
+  text-align: center;
+  padding: 36px 24px;
+  margin-bottom: 18px;
+}
+.rd-icon {
+  font-size: 36px;
+  margin-bottom: 8px;
+}
+.rd-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.rd-desc {
+  margin: 0 auto 18px;
+  max-width: 480px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.rd-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* ── 错题本 ── */
+.mistakes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mistake-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mc-time {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.mc-question {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+.mc-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.mc-ans {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mc-ans--wrong {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.22);
+}
+.mc-ans--right {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.22);
+}
+.mc-ans-lbl {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.mc-comment,
+.mc-exp {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.mc-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+/* Selected-node prestart card */
+.quiz-ready-card {
+  padding: 32px 34px;
+  max-width: 680px;
+  margin: 18px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--brand) 6%, var(--bg-card)),
+    var(--bg-card)
+  );
+}
+.qr-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qr-pill,
+.qr-config-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.qr-config-pill {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.qr-mastery {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.qr-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.qr-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.qr-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (max-width: 1240px) {
+  .config-bar {
+    gap: 14px 20px;
+    align-items: flex-end;
+  }
+  .config-divider {
+    display: none;
+  }
+}
+
 @keyframes pulse {
   0%,
   100% {

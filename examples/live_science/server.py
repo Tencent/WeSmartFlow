@@ -39,7 +39,7 @@ ENV_KEYS = [
     "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL",
     "TTS_BASE_URL", "TTS_API_KEY", "TTS_MODEL", "TTS_VOICE",
     "IMG_BASE_URL", "IMG_API_KEY", "IMG_MODEL",
-    "DASHSCOPE_API_KEY", "TAVILY_API_KEY",
+    "DASHSCOPE_API_KEY",
 ]
 
 # DashScope 纯 HTTP（零依赖，无需 pip install dashscope）
@@ -309,29 +309,23 @@ def extract_json(text):
         return json.loads(s2)
 
 
-# ================= Tavily 史实调研 =================
-def call_tavily(query, timeout=30):
-    """Tavily 搜索：返回答案摘要 + 结果正文片段"""
-    before_raw("search", provider="tavily")
-    payload = json.dumps({
-        "api_key": CFG["TAVILY_API_KEY"],
-        "query": query,
-        "search_depth": "advanced",
-        "max_results": 5,
-        "include_answer": True,
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        "https://api.tavily.com/search",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    record_raw("search", provider="tavily", units=(data.get("usage") or {}).get("credits", 2))
+# ================= 联网搜索（史实调研）=================
+def call_search(query):
+    """联网搜索：与主应用同一个搜索工厂（用户自配 Key 优先，否则用部署方的平台 Key）。
+
+    额度拦截与记账由工厂挂在客户端上，这里不再自己拼请求、也不再手动记账。
+    返回答案摘要 + 结果正文片段。
+    """
+    from services.external_usage import current_usage
+    from services.search_factory import get_search_client
+
+    scope = current_usage()
+    client = get_search_client(scope.user_id, scene=scope.scene)
+    r = client.search(query, max_results=5, search_depth="advanced", include_answer=True)
     parts = []
-    if data.get("answer"):
-        parts.append("【摘要】%s" % data["answer"])
-    for it in (data.get("results") or [])[:5]:
+    if r.answer:
+        parts.append("【摘要】%s" % r.answer)
+    for it in (r.results or [])[:5]:
         parts.append("【%s】%s\n%s" % (it.get("title", ""), it.get("url", ""), (it.get("content") or "")[:600]))
     return "\n\n".join(parts)
 
@@ -424,7 +418,10 @@ def extract_textbook_knowledge(topic, audience):
 
 def research_topic(topic, audience):
     """剧本生成前的史实调研：科学史细节 + 真实课标定位，作为素材注入剧本 prompt"""
-    if not CFG["TAVILY_API_KEY"]:
+    from services.external_usage import current_usage
+    from services.search_factory import is_search_configured
+
+    if not is_search_configured(current_usage().user_id):
         return ""
     queries = [
         "%s 科学史 关键人物 历史事件 时间线 趣闻 困境" % topic,
@@ -436,9 +433,9 @@ def research_topic(topic, audience):
     blocks = []
     for q in queries:
         try:
-            blocks.append("### 检索：%s\n%s" % (q, call_tavily(q)))
+            blocks.append("### 检索：%s\n%s" % (q, call_search(q)))
         except Exception as e:
-            print("[tavily] 检索失败(%s): %s" % (q, e))
+            print("[search] 检索失败(%s): %s" % (q, e))
     return "\n\n".join(blocks)[:6000]  # 素材总量封顶
 
 
@@ -454,7 +451,7 @@ def gen_story(topic, audience, research="", textbook_kb=""):
                    "这是真实课内内容，故事的\"知识\"部分必须取自这里，不得另编知识点、不得编造教材版本名/章节号/页码；"
                    "科学史细节只用于给这些知识点配上历史场景，但知识本体以这里为准：】\n" + textbook_kb)
     if research:
-        prompt += ("\n\n【真实史料素材（Tavily 检索结果）——剧本中的史实、数字、人物细节、课标定位必须优先取材于此；"
+        prompt += ("\n\n【真实史料素材（联网检索结果）——剧本中的史实、数字、人物细节、课标定位必须优先取材于此；"
                    "素材未覆盖的地方才允许用你的知识，但禁止编造精确页码/章节号：】\n" + research)
     last_err = None
     for attempt in range(2):
@@ -1001,7 +998,7 @@ def run_generate(job_id, topic, audience):
     try:
         JOBS[job_id] = {"stage": "story", "message": "正在从教材索引召回「%s」的课内知识点……" % topic}
         textbook_kb = extract_textbook_knowledge(topic, audience)
-        JOBS[job_id] = {"stage": "story", "message": "正在通过 Tavily 检索「%s」的真实史料与课标……" % topic}
+        JOBS[job_id] = {"stage": "story", "message": "正在联网检索「%s」的真实史料与课标……" % topic}
         research = research_topic(topic, audience)
         JOBS[job_id]["message"] = "素材到手（教材知识点 %d 字 + 史料 %d 字），正在撰写剧本……（约 2-3 分钟）" % (len(textbook_kb), len(research))
         story = gen_story(topic, audience, research, textbook_kb)

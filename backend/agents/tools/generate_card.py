@@ -98,6 +98,14 @@ array, enumitem
 """
 
 
+# 图像生成未配置时追加到 system prompt 末尾（覆盖前文及用户消息中的插图提示）
+_NO_IMAGE_TOOL_NOTICE = (
+    "\n\n## 当前没有可用的图片工具\n"
+    "忽略前文及用户消息中关于调用图片工具、使用 \\includegraphics 的任何提示；"
+    "不要生成、写入或引用任何图片文件，只用纯 LaTeX 组件（公式、表格、列表、block 等）表达内容。"
+)
+
+
 def _build_card_writer_agent(work_dir: Path, user_id) -> ReActAgent:
     """创建 CardWriterAgent，工作目录限定在 work_dir 下，支持插图生成。"""
 
@@ -107,11 +115,20 @@ def _build_card_writer_agent(work_dir: Path, user_id) -> ReActAgent:
             LatexPdfCompileTool(TEX_TEMPLATE_DIR),
         ]
     )
-    # 图像工具走工厂构建（额度拦截 + 记账挂在 client 上），无需再绑 hook
-    tools.register(build_image_gen_tool(user_id))
+    # 图像工具走工厂构建（额度拦截 + 记账挂在 client 上），无需再绑 hook。
+    # 未配置图像生成时不注册工具并降级为无图卡片（与 generate_html_card 同口径，
+    # issue #62），避免 Agent 白白消耗步骤去调用必然失败的工具。
+    prompt = _CARD_WRITER_SYSTEM_PROMPT
+    try:
+        tools.register(build_image_gen_tool(user_id))
+    except (ValueError, RuntimeError):
+        logging.getLogger(__name__).warning(
+            "卡片插图工具未配置，降级为无图模式", exc_info=True
+        )
+        prompt += _NO_IMAGE_TOOL_NOTICE
     return ReActAgent(
         llm=get_llm(user_id, scene="chat"),
-        prompt_builder=StaticPromptBuilder(_CARD_WRITER_SYSTEM_PROMPT),
+        prompt_builder=StaticPromptBuilder(prompt),
         tool_registry=tools,
         max_steps=15,
         llm_config={"temperature": 0.3},

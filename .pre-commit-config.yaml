@@ -1,3 +1,7 @@
+# 用本机 node，避免 nodeenv 自动挑到 alpha 版而安装失败
+default_language_version:
+  node: system
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

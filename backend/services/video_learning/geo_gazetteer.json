@@ -1,0 +1,1542 @@
+{
+  "presets": {
+    "china_central": [
+      101.2,
+      25.4,
+      123.4,
+      42.4
+    ],
+    "china_full": [
+      92.0,
+      18.5,
+      128.0,
+      45.5
+    ],
+    "china_south": [
+      101.0,
+      19.5,
+      123.5,
+      34.0
+    ],
+    "silk_road": [
+      24.0,
+      22.0,
+      118.0,
+      48.0
+    ],
+    "indo_pacific": [
+      32.0,
+      -12.0,
+      134.0,
+      42.0
+    ],
+    "mediterranean": [
+      -10.0,
+      28.0,
+      45.0,
+      52.0
+    ],
+    "europe": [
+      -12.0,
+      35.0,
+      38.0,
+      60.0
+    ],
+    "atlantic": [
+      -96.0,
+      22.0,
+      22.0,
+      60.0
+    ],
+    "columbian": [
+      -115.0,
+      -30.0,
+      22.0,
+      56.0
+    ],
+    "world": [
+      -160.0,
+      -48.0,
+      172.0,
+      70.0
+    ]
+  },
+  "territories": [
+    "qin",
+    "han",
+    "zhao",
+    "wei",
+    "chu",
+    "yan",
+    "qi",
+    "cao_wei",
+    "shu_han",
+    "sun_wu"
+  ],
+  "places": {
+    "咸阳": {
+      "lon": 108.71,
+      "lat": 34.33,
+      "kind": "capital",
+      "aliases": [
+        "Xianyang"
+      ]
+    },
+    "长安": {
+      "lon": 108.94,
+      "lat": 34.26,
+      "kind": "capital",
+      "aliases": [
+        "西安",
+        "Chang'an",
+        "Xi'an"
+      ]
+    },
+    "雍城": {
+      "lon": 107.4,
+      "lat": 34.52,
+      "kind": "city",
+      "aliases": [
+        "凤翔"
+      ]
+    },
+    "函谷关": {
+      "lon": 110.92,
+      "lat": 34.63,
+      "kind": "pass",
+      "aliases": [
+        "Hangu Pass"
+      ]
+    },
+    "潼关": {
+      "lon": 110.25,
+      "lat": 34.55,
+      "kind": "pass",
+      "aliases": [
+        "Tongguan"
+      ]
+    },
+    "武关": {
+      "lon": 110.55,
+      "lat": 33.48,
+      "kind": "pass",
+      "aliases": [
+        "Wuguan"
+      ]
+    },
+    "散关": {
+      "lon": 107.15,
+      "lat": 34.25,
+      "kind": "pass",
+      "aliases": [
+        "大散关"
+      ]
+    },
+    "洛阳": {
+      "lon": 112.45,
+      "lat": 34.62,
+      "kind": "capital",
+      "aliases": [
+        "洛邑",
+        "Luoyang"
+      ]
+    },
+    "新郑": {
+      "lon": 113.74,
+      "lat": 34.39,
+      "kind": "capital",
+      "aliases": [
+        "郑",
+        "Xinzheng"
+      ]
+    },
+    "阳翟": {
+      "lon": 113.47,
+      "lat": 34.15,
+      "kind": "city",
+      "aliases": [
+        "禹州"
+      ]
+    },
+    "南阳": {
+      "lon": 112.53,
+      "lat": 32.99,
+      "kind": "city",
+      "aliases": [
+        "宛",
+        "宛城"
+      ]
+    },
+    "邯郸": {
+      "lon": 114.49,
+      "lat": 36.61,
+      "kind": "capital",
+      "aliases": [
+        "Handan"
+      ]
+    },
+    "长平": {
+      "lon": 112.92,
+      "lat": 35.8,
+      "kind": "battle",
+      "aliases": [
+        "高平",
+        "Changping"
+      ]
+    },
+    "晋阳": {
+      "lon": 112.55,
+      "lat": 37.87,
+      "kind": "city",
+      "aliases": [
+        "太原",
+        "Jinyang"
+      ]
+    },
+    "代郡": {
+      "lon": 114.57,
+      "lat": 39.84,
+      "kind": "city",
+      "aliases": [
+        "代",
+        "蔚县"
+      ]
+    },
+    "井陉": {
+      "lon": 114.14,
+      "lat": 38.03,
+      "kind": "pass",
+      "aliases": [
+        "井陉关"
+      ]
+    },
+    "大梁": {
+      "lon": 114.31,
+      "lat": 34.8,
+      "kind": "capital",
+      "aliases": [
+        "开封",
+        "汴京",
+        "Daliang",
+        "Kaifeng"
+      ]
+    },
+    "安邑": {
+      "lon": 111.05,
+      "lat": 35.12,
+      "kind": "city",
+      "aliases": [
+        "夏县"
+      ]
+    },
+    "鸿沟": {
+      "lon": 113.85,
+      "lat": 34.78,
+      "kind": "pass",
+      "aliases": [
+        "荥阳"
+      ]
+    },
+    "寿春": {
+      "lon": 116.78,
+      "lat": 32.58,
+      "kind": "capital",
+      "aliases": [
+        "寿县",
+        "Shouchun"
+      ]
+    },
+    "郢": {
+      "lon": 112.24,
+      "lat": 30.33,
+      "kind": "capital",
+      "aliases": [
+        "郢都",
+        "纪南城",
+        "荆州",
+        "江陵",
+        "Ying",
+        "Jingzhou"
+      ]
+    },
+    "陈": {
+      "lon": 114.88,
+      "lat": 33.73,
+      "kind": "city",
+      "aliases": [
+        "陈郢",
+        "淮阳"
+      ]
+    },
+    "蓟": {
+      "lon": 116.4,
+      "lat": 39.9,
+      "kind": "capital",
+      "aliases": [
+        "蓟城",
+        "北京",
+        "燕京",
+        "大都",
+        "Beijing",
+        "Ji"
+      ]
+    },
+    "易水": {
+      "lon": 115.49,
+      "lat": 39.35,
+      "kind": "pass",
+      "aliases": [
+        "燕下都",
+        "易县"
+      ]
+    },
+    "辽东": {
+      "lon": 123.17,
+      "lat": 41.27,
+      "kind": "city",
+      "aliases": [
+        "襄平",
+        "辽阳"
+      ]
+    },
+    "临淄": {
+      "lon": 118.31,
+      "lat": 36.82,
+      "kind": "capital",
+      "aliases": [
+        "Linzi"
+      ]
+    },
+    "即墨": {
+      "lon": 120.45,
+      "lat": 36.39,
+      "kind": "city",
+      "aliases": [
+        "Jimo"
+      ]
+    },
+    "曲阜": {
+      "lon": 116.99,
+      "lat": 35.59,
+      "kind": "city",
+      "aliases": [
+        "鲁"
+      ]
+    },
+    "彭城": {
+      "lon": 117.18,
+      "lat": 34.26,
+      "kind": "city",
+      "aliases": [
+        "徐州",
+        "Xuzhou"
+      ]
+    },
+    "垓下": {
+      "lon": 117.57,
+      "lat": 33.32,
+      "kind": "battle",
+      "aliases": [
+        "Gaixia"
+      ]
+    },
+    "汉中": {
+      "lon": 107.03,
+      "lat": 33.07,
+      "kind": "city",
+      "aliases": [
+        "南郑",
+        "Hanzhong"
+      ]
+    },
+    "成都": {
+      "lon": 104.07,
+      "lat": 30.67,
+      "kind": "capital",
+      "aliases": [
+        "蜀",
+        "巴蜀",
+        "Chengdu"
+      ]
+    },
+    "重庆": {
+      "lon": 106.55,
+      "lat": 29.56,
+      "kind": "city",
+      "aliases": [
+        "江州",
+        "巴郡"
+      ]
+    },
+    "许昌": {
+      "lon": 113.85,
+      "lat": 34.03,
+      "kind": "capital",
+      "aliases": [
+        "许都",
+        "Xuchang"
+      ]
+    },
+    "邺城": {
+      "lon": 114.47,
+      "lat": 36.27,
+      "kind": "capital",
+      "aliases": [
+        "临漳",
+        "Yecheng"
+      ]
+    },
+    "官渡": {
+      "lon": 114.03,
+      "lat": 34.72,
+      "kind": "battle",
+      "aliases": [
+        "Guandu"
+      ]
+    },
+    "襄阳": {
+      "lon": 112.14,
+      "lat": 32.01,
+      "kind": "city",
+      "aliases": [
+        "樊城",
+        "Xiangyang"
+      ]
+    },
+    "赤壁": {
+      "lon": 113.9,
+      "lat": 29.87,
+      "kind": "battle",
+      "aliases": [
+        "乌林",
+        "Chibi"
+      ]
+    },
+    "夷陵": {
+      "lon": 111.29,
+      "lat": 30.7,
+      "kind": "battle",
+      "aliases": [
+        "猇亭",
+        "宜昌",
+        "Yiling"
+      ]
+    },
+    "建业": {
+      "lon": 118.8,
+      "lat": 32.06,
+      "kind": "capital",
+      "aliases": [
+        "建康",
+        "金陵",
+        "南京",
+        "Nanjing",
+        "Jianye"
+      ]
+    },
+    "合肥": {
+      "lon": 117.28,
+      "lat": 31.86,
+      "kind": "city",
+      "aliases": [
+        "Hefei"
+      ]
+    },
+    "柴桑": {
+      "lon": 115.99,
+      "lat": 29.71,
+      "kind": "city",
+      "aliases": [
+        "九江",
+        "浔阳"
+      ]
+    },
+    "剑阁": {
+      "lon": 105.53,
+      "lat": 32.29,
+      "kind": "pass",
+      "aliases": [
+        "剑门关"
+      ]
+    },
+    "五丈原": {
+      "lon": 107.63,
+      "lat": 34.23,
+      "kind": "battle",
+      "aliases": [
+        "Wuzhangyuan"
+      ]
+    },
+    "白帝城": {
+      "lon": 109.57,
+      "lat": 31.04,
+      "kind": "city",
+      "aliases": [
+        "奉节"
+      ]
+    },
+    "杭州": {
+      "lon": 120.15,
+      "lat": 30.27,
+      "kind": "capital",
+      "aliases": [
+        "临安",
+        "余杭",
+        "Hangzhou"
+      ]
+    },
+    "扬州": {
+      "lon": 119.41,
+      "lat": 32.39,
+      "kind": "city",
+      "aliases": [
+        "广陵",
+        "Yangzhou"
+      ]
+    },
+    "苏州": {
+      "lon": 120.62,
+      "lat": 31.3,
+      "kind": "city",
+      "aliases": [
+        "姑苏",
+        "吴",
+        "Suzhou"
+      ]
+    },
+    "泉州": {
+      "lon": 118.68,
+      "lat": 24.87,
+      "kind": "city",
+      "aliases": [
+        "刺桐",
+        "Quanzhou"
+      ]
+    },
+    "广州": {
+      "lon": 113.26,
+      "lat": 23.13,
+      "kind": "city",
+      "aliases": [
+        "番禺",
+        "Guangzhou"
+      ]
+    },
+    "范阳": {
+      "lon": 116.0,
+      "lat": 39.48,
+      "kind": "city",
+      "aliases": [
+        "涿州",
+        "幽州"
+      ]
+    },
+    "绥远": {
+      "lon": 111.75,
+      "lat": 40.84,
+      "kind": "city",
+      "aliases": [
+        "云中",
+        "呼和浩特"
+      ]
+    },
+    "山海关": {
+      "lon": 119.75,
+      "lat": 40.01,
+      "kind": "pass",
+      "aliases": [
+        "Shanhaiguan"
+      ]
+    },
+    "武威": {
+      "lon": 102.64,
+      "lat": 37.93,
+      "kind": "city",
+      "aliases": [
+        "凉州",
+        "姑臧"
+      ]
+    },
+    "张掖": {
+      "lon": 100.45,
+      "lat": 38.93,
+      "kind": "city",
+      "aliases": [
+        "甘州"
+      ]
+    },
+    "酒泉": {
+      "lon": 98.49,
+      "lat": 39.73,
+      "kind": "city",
+      "aliases": [
+        "肃州"
+      ]
+    },
+    "敦煌": {
+      "lon": 94.66,
+      "lat": 40.14,
+      "kind": "city",
+      "aliases": [
+        "沙洲",
+        "Dunhuang"
+      ]
+    },
+    "玉门关": {
+      "lon": 93.86,
+      "lat": 40.35,
+      "kind": "pass",
+      "aliases": [
+        "阳关"
+      ]
+    },
+    "楼兰": {
+      "lon": 89.92,
+      "lat": 40.53,
+      "kind": "city",
+      "aliases": [
+        "鄯善"
+      ]
+    },
+    "高昌": {
+      "lon": 89.19,
+      "lat": 42.95,
+      "kind": "city",
+      "aliases": [
+        "吐鲁番",
+        "Turpan"
+      ]
+    },
+    "龟兹": {
+      "lon": 82.96,
+      "lat": 41.72,
+      "kind": "city",
+      "aliases": [
+        "库车"
+      ]
+    },
+    "于阗": {
+      "lon": 79.92,
+      "lat": 37.11,
+      "kind": "city",
+      "aliases": [
+        "和田",
+        "Hotan"
+      ]
+    },
+    "疏勒": {
+      "lon": 75.99,
+      "lat": 39.47,
+      "kind": "city",
+      "aliases": [
+        "喀什",
+        "Kashgar"
+      ]
+    },
+    "葱岭": {
+      "lon": 73.5,
+      "lat": 38.5,
+      "kind": "pass",
+      "aliases": [
+        "帕米尔"
+      ]
+    },
+    "大宛": {
+      "lon": 71.78,
+      "lat": 40.38,
+      "kind": "city",
+      "aliases": [
+        "费尔干纳"
+      ]
+    },
+    "撒马尔罕": {
+      "lon": 66.96,
+      "lat": 39.65,
+      "kind": "city",
+      "aliases": [
+        "康居",
+        "Samarkand"
+      ]
+    },
+    "布哈拉": {
+      "lon": 64.42,
+      "lat": 39.77,
+      "kind": "city",
+      "aliases": [
+        "Bukhara"
+      ]
+    },
+    "木鹿": {
+      "lon": 62.19,
+      "lat": 37.66,
+      "kind": "city",
+      "aliases": [
+        "梅尔夫",
+        "Merv"
+      ]
+    },
+    "泰西封": {
+      "lon": 44.58,
+      "lat": 33.09,
+      "kind": "capital",
+      "aliases": [
+        "巴格达",
+        "Baghdad"
+      ]
+    },
+    "大马士革": {
+      "lon": 36.29,
+      "lat": 33.51,
+      "kind": "city",
+      "aliases": [
+        "安条克",
+        "Damascus"
+      ]
+    },
+    "君士坦丁堡": {
+      "lon": 28.98,
+      "lat": 41.01,
+      "kind": "capital",
+      "aliases": [
+        "伊斯坦布尔",
+        "拜占庭",
+        "Constantinople",
+        "Istanbul"
+      ]
+    },
+    "雅典": {
+      "lon": 23.73,
+      "lat": 37.98,
+      "kind": "capital",
+      "aliases": [
+        "Athens"
+      ]
+    },
+    "斯巴达": {
+      "lon": 22.43,
+      "lat": 37.07,
+      "kind": "city",
+      "aliases": [
+        "Sparta"
+      ]
+    },
+    "罗马": {
+      "lon": 12.5,
+      "lat": 41.9,
+      "kind": "capital",
+      "aliases": [
+        "Rome"
+      ]
+    },
+    "迦太基": {
+      "lon": 10.32,
+      "lat": 36.85,
+      "kind": "capital",
+      "aliases": [
+        "Carthage"
+      ]
+    },
+    "亚历山大": {
+      "lon": 29.92,
+      "lat": 31.2,
+      "kind": "city",
+      "aliases": [
+        "开罗",
+        "Alexandria"
+      ]
+    },
+    "耶路撒冷": {
+      "lon": 35.21,
+      "lat": 31.77,
+      "kind": "city",
+      "aliases": [
+        "Jerusalem"
+      ]
+    },
+    "威尼斯": {
+      "lon": 12.32,
+      "lat": 45.44,
+      "kind": "city",
+      "aliases": [
+        "Venice"
+      ]
+    },
+    "佛罗伦萨": {
+      "lon": 11.26,
+      "lat": 43.77,
+      "kind": "city",
+      "aliases": [
+        "Florence"
+      ]
+    },
+    "热那亚": {
+      "lon": 8.94,
+      "lat": 44.41,
+      "kind": "city",
+      "aliases": [
+        "Genoa"
+      ]
+    },
+    "巴黎": {
+      "lon": 2.35,
+      "lat": 48.86,
+      "kind": "capital",
+      "aliases": [
+        "Paris"
+      ]
+    },
+    "伦敦": {
+      "lon": -0.13,
+      "lat": 51.51,
+      "kind": "capital",
+      "aliases": [
+        "London"
+      ]
+    },
+    "曼彻斯特": {
+      "lon": -2.24,
+      "lat": 53.48,
+      "kind": "city",
+      "aliases": [
+        "Manchester"
+      ]
+    },
+    "伯明翰": {
+      "lon": -1.9,
+      "lat": 52.49,
+      "kind": "city",
+      "aliases": [
+        "Birmingham"
+      ]
+    },
+    "阿姆斯特丹": {
+      "lon": 4.9,
+      "lat": 52.37,
+      "kind": "city",
+      "aliases": [
+        "Amsterdam"
+      ]
+    },
+    "里斯本": {
+      "lon": -9.14,
+      "lat": 38.72,
+      "kind": "capital",
+      "aliases": [
+        "Lisbon"
+      ]
+    },
+    "塞维利亚": {
+      "lon": -5.98,
+      "lat": 37.39,
+      "kind": "city",
+      "aliases": [
+        "Seville"
+      ]
+    },
+    "马德里": {
+      "lon": -3.7,
+      "lat": 40.42,
+      "kind": "capital",
+      "aliases": [
+        "Madrid"
+      ]
+    },
+    "维也纳": {
+      "lon": 16.37,
+      "lat": 48.21,
+      "kind": "capital",
+      "aliases": [
+        "Vienna"
+      ]
+    },
+    "柏林": {
+      "lon": 13.4,
+      "lat": 52.52,
+      "kind": "capital",
+      "aliases": [
+        "Berlin"
+      ]
+    },
+    "莫斯科": {
+      "lon": 37.62,
+      "lat": 55.76,
+      "kind": "capital",
+      "aliases": [
+        "Moscow"
+      ]
+    },
+    "纽约": {
+      "lon": -74.01,
+      "lat": 40.71,
+      "kind": "city",
+      "aliases": [
+        "New York"
+      ]
+    },
+    "华盛顿": {
+      "lon": -77.04,
+      "lat": 38.91,
+      "kind": "capital",
+      "aliases": [
+        "Washington"
+      ]
+    },
+    "布雷顿森林": {
+      "lon": -71.44,
+      "lat": 44.26,
+      "kind": "city",
+      "aliases": [
+        "Bretton Woods"
+      ]
+    },
+    "墨西哥城": {
+      "lon": -99.13,
+      "lat": 19.43,
+      "kind": "capital",
+      "aliases": [
+        "特诺奇蒂特兰",
+        "Mexico City"
+      ]
+    },
+    "利马": {
+      "lon": -77.04,
+      "lat": -12.05,
+      "kind": "city",
+      "aliases": [
+        "库斯科",
+        "Lima"
+      ]
+    },
+    "圣萨尔瓦多": {
+      "lon": -74.53,
+      "lat": 24.05,
+      "kind": "city",
+      "aliases": [
+        "加勒比海"
+      ]
+    },
+    "好望角": {
+      "lon": 18.47,
+      "lat": -34.36,
+      "kind": "pass",
+      "aliases": [
+        "Cape of Good Hope"
+      ]
+    },
+    "马六甲": {
+      "lon": 102.25,
+      "lat": 2.19,
+      "kind": "pass",
+      "aliases": [
+        "Malacca"
+      ]
+    },
+    "德里": {
+      "lon": 77.21,
+      "lat": 28.61,
+      "kind": "capital",
+      "aliases": [
+        "Delhi"
+      ]
+    },
+    "京都": {
+      "lon": 135.77,
+      "lat": 35.01,
+      "kind": "capital",
+      "aliases": [
+        "Kyoto"
+      ]
+    },
+    "东京": {
+      "lon": 139.69,
+      "lat": 35.69,
+      "kind": "capital",
+      "aliases": [
+        "江户",
+        "Tokyo",
+        "Edo"
+      ]
+    },
+    "黄州": {
+      "lon": 114.88,
+      "lat": 30.45,
+      "kind": "city",
+      "aliases": [
+        "黄冈",
+        "Huangzhou",
+        "东坡"
+      ]
+    },
+    "赤壁矶": {
+      "lon": 114.87,
+      "lat": 30.44,
+      "kind": "landmark",
+      "aliases": [
+        "东坡赤壁",
+        "文赤壁",
+        "黄州赤壁"
+      ]
+    },
+    "临皋亭": {
+      "lon": 114.88,
+      "lat": 30.43,
+      "kind": "landmark",
+      "aliases": [
+        "临皋"
+      ]
+    },
+    "汴京": {
+      "lon": 114.31,
+      "lat": 34.8,
+      "kind": "capital",
+      "aliases": [
+        "开封",
+        "东京汴梁",
+        "汴梁",
+        "Kaifeng",
+        "Bianjing"
+      ]
+    },
+    "眉山": {
+      "lon": 103.85,
+      "lat": 30.08,
+      "kind": "city",
+      "aliases": [
+        "眉州",
+        "Meishan"
+      ]
+    },
+    "惠州": {
+      "lon": 114.42,
+      "lat": 23.11,
+      "kind": "city",
+      "aliases": [
+        "Huizhou"
+      ]
+    },
+    "儋州": {
+      "lon": 109.58,
+      "lat": 19.52,
+      "kind": "city",
+      "aliases": [
+        "儋耳",
+        "Danzhou"
+      ]
+    },
+    "岳阳": {
+      "lon": 113.13,
+      "lat": 29.36,
+      "kind": "city",
+      "aliases": [
+        "巴陵",
+        "岳州",
+        "Yueyang"
+      ]
+    },
+    "夏口": {
+      "lon": 114.3,
+      "lat": 30.55,
+      "kind": "city",
+      "aliases": [
+        "武昌",
+        "江夏",
+        "鄂州",
+        "武汉",
+        "Wuhan"
+      ]
+    },
+    "蒲圻赤壁": {
+      "lon": 113.9,
+      "lat": 29.87,
+      "kind": "battle",
+      "aliases": [
+        "乌林",
+        "武赤壁",
+        "赤壁古战场"
+      ]
+    },
+    "南昌": {
+      "lon": 115.86,
+      "lat": 28.68,
+      "kind": "city",
+      "aliases": [
+        "洪州",
+        "豫章",
+        "滕王阁"
+      ]
+    },
+    "湖州": {
+      "lon": 120.09,
+      "lat": 30.89,
+      "kind": "city",
+      "aliases": [
+        "吴兴",
+        "Huzhou"
+      ]
+    },
+    "徐州": {
+      "lon": 117.18,
+      "lat": 34.26,
+      "kind": "city",
+      "aliases": [
+        "彭城",
+        "Xuzhou"
+      ]
+    },
+    "密州": {
+      "lon": 119.41,
+      "lat": 35.99,
+      "kind": "city",
+      "aliases": [
+        "诸城"
+      ]
+    },
+    "诺克斯堡": {
+      "lon": -85.96,
+      "lat": 37.9,
+      "kind": "landmark",
+      "aliases": [
+        "Fort Knox"
+      ]
+    },
+    "法兰克福": {
+      "lon": 8.68,
+      "lat": 50.11,
+      "kind": "city",
+      "aliases": [
+        "Frankfurt"
+      ]
+    },
+    "日内瓦": {
+      "lon": 6.14,
+      "lat": 46.2,
+      "kind": "city",
+      "aliases": [
+        "Geneva"
+      ]
+    },
+    "伯尔尼": {
+      "lon": 7.45,
+      "lat": 46.95,
+      "kind": "city",
+      "aliases": [
+        "Bern"
+      ]
+    },
+    "金斯敦": {
+      "lon": -76.79,
+      "lat": 17.97,
+      "kind": "city",
+      "aliases": [
+        "牙买加",
+        "Jamaica",
+        "Kingston"
+      ]
+    },
+    "秘鲁": {
+      "lon": -75.02,
+      "lat": -12.05,
+      "kind": "landmark",
+      "aliases": [
+        "利马",
+        "库斯科",
+        "安第斯",
+        "Peru",
+        "Lima",
+        "Cusco",
+        "Andes"
+      ]
+    },
+    "墨西哥": {
+      "lon": -99.13,
+      "lat": 19.43,
+      "kind": "capital",
+      "aliases": [
+        "墨西哥城",
+        "特诺奇蒂特兰",
+        "Mexico",
+        "Mexico City",
+        "Tenochtitlan"
+      ]
+    },
+    "阿卡普尔科": {
+      "lon": -99.89,
+      "lat": 16.85,
+      "kind": "port",
+      "aliases": [
+        "Acapulco"
+      ]
+    },
+    "加勒比": {
+      "lon": -72.34,
+      "lat": 18.54,
+      "kind": "port",
+      "aliases": [
+        "海地",
+        "古巴",
+        "哈瓦那",
+        "圣多明各",
+        "Caribbean",
+        "Havana",
+        "Haiti"
+      ]
+    },
+    "巴伊亚": {
+      "lon": -38.5,
+      "lat": -12.97,
+      "kind": "port",
+      "aliases": [
+        "巴西",
+        "萨尔瓦多",
+        "Brazil",
+        "Bahia"
+      ]
+    },
+    "安特卫普": {
+      "lon": 4.4,
+      "lat": 51.22,
+      "kind": "port",
+      "aliases": [
+        "Antwerp"
+      ]
+    },
+    "卡法": {
+      "lon": 35.38,
+      "lat": 45.03,
+      "kind": "port",
+      "aliases": [
+        "Caffa",
+        "Feodosia",
+        "黑海卡法"
+      ]
+    },
+    "伊斯坦布尔": {
+      "lon": 28.98,
+      "lat": 41.01,
+      "kind": "capital",
+      "aliases": [
+        "君士坦丁堡",
+        "Istanbul",
+        "Constantinople"
+      ]
+    },
+    "摩卡港": {
+      "lon": 43.25,
+      "lat": 13.32,
+      "kind": "port",
+      "aliases": [
+        "摩卡",
+        "也门",
+        "Mocha",
+        "Yemen"
+      ]
+    },
+    "埃塞俄比亚": {
+      "lon": 38.75,
+      "lat": 9.03,
+      "kind": "landmark",
+      "aliases": [
+        "Ethiopia",
+        "阿比西尼亚"
+      ]
+    },
+    "麦加": {
+      "lon": 39.83,
+      "lat": 21.42,
+      "kind": "city",
+      "aliases": [
+        "Mecca"
+      ]
+    },
+    "果阿": {
+      "lon": 73.83,
+      "lat": 15.49,
+      "kind": "port",
+      "aliases": [
+        "Goa"
+      ]
+    },
+    "巴达维亚": {
+      "lon": 106.85,
+      "lat": -6.21,
+      "kind": "port",
+      "aliases": [
+        "雅加达",
+        "爪哇",
+        "Batavia",
+        "Java"
+      ]
+    },
+    "马尼拉": {
+      "lon": 120.98,
+      "lat": 14.6,
+      "kind": "port",
+      "aliases": [
+        "Manila",
+        "吕宋"
+      ]
+    },
+    "西非海岸": {
+      "lon": -1.25,
+      "lat": 5.1,
+      "kind": "port",
+      "aliases": [
+        "黄金海岸",
+        "几内亚湾",
+        "West Africa",
+        "Gold Coast"
+      ]
+    },
+    "北京": {
+      "lon": 116.4,
+      "lat": 39.9,
+      "kind": "capital",
+      "aliases": [
+        "顺天",
+        "京师",
+        "燕京",
+        "大都",
+        "Beijing"
+      ]
+    },
+    "南京": {
+      "lon": 118.8,
+      "lat": 32.06,
+      "kind": "capital",
+      "aliases": [
+        "应天",
+        "金陵",
+        "建康",
+        "Nanjing"
+      ]
+    },
+    "郯城": {
+      "lon": 118.36,
+      "lat": 34.61,
+      "kind": "city",
+      "aliases": [
+        "山东郯城",
+        "Tancheng"
+      ]
+    },
+    "徽州": {
+      "lon": 118.43,
+      "lat": 29.87,
+      "kind": "city",
+      "aliases": [
+        "歙县",
+        "休宁",
+        "祁门",
+        "Huizhou_AH"
+      ]
+    },
+    "淄川": {
+      "lon": 117.96,
+      "lat": 36.64,
+      "kind": "city",
+      "aliases": [
+        "淄博",
+        "蒲家庄",
+        "Zichuan"
+      ]
+    },
+    "龙场": {
+      "lon": 106.59,
+      "lat": 26.84,
+      "kind": "landmark",
+      "aliases": [
+        "修文",
+        "贵州龙场",
+        "Longchang"
+      ]
+    },
+    "余姚": {
+      "lon": 121.15,
+      "lat": 30.05,
+      "kind": "city",
+      "aliases": [
+        "Yuyao"
+      ]
+    },
+    "商丘": {
+      "lon": 115.65,
+      "lat": 34.41,
+      "kind": "city",
+      "aliases": [
+        "蒙城",
+        "宋国蒙",
+        "Shangqiu"
+      ]
+    },
+    "延安": {
+      "lon": 109.49,
+      "lat": 36.59,
+      "kind": "city",
+      "aliases": [
+        "陕北",
+        "延绥",
+        "Yanan"
+      ]
+    },
+    "米脂": {
+      "lon": 110.18,
+      "lat": 37.76,
+      "kind": "city",
+      "aliases": [
+        "Mizhi"
+      ]
+    },
+    "宁远": {
+      "lon": 120.73,
+      "lat": 40.62,
+      "kind": "pass",
+      "aliases": [
+        "兴城",
+        "Ningyuan"
+      ]
+    },
+    "沈阳": {
+      "lon": 123.43,
+      "lat": 41.8,
+      "kind": "capital",
+      "aliases": [
+        "盛京",
+        "赫图阿拉",
+        "Shenyang"
+      ]
+    },
+    "大同": {
+      "lon": 113.3,
+      "lat": 40.08,
+      "kind": "pass",
+      "aliases": [
+        "Datong"
+      ]
+    },
+    "太原": {
+      "lon": 112.55,
+      "lat": 37.87,
+      "kind": "city",
+      "aliases": [
+        "晋阳",
+        "Taiyuan"
+      ]
+    },
+    "漳州": {
+      "lon": 117.65,
+      "lat": 24.51,
+      "kind": "port",
+      "aliases": [
+        "月港",
+        "Zhangzhou"
+      ]
+    },
+    "厦门": {
+      "lon": 118.09,
+      "lat": 24.48,
+      "kind": "port",
+      "aliases": [
+        "Xiamen"
+      ]
+    },
+    "澳门": {
+      "lon": 113.54,
+      "lat": 22.2,
+      "kind": "port",
+      "aliases": [
+        "Macau",
+        "濠镜"
+      ]
+    },
+    "宁波": {
+      "lon": 121.55,
+      "lat": 29.87,
+      "kind": "port",
+      "aliases": [
+        "明州",
+        "Ningbo"
+      ]
+    },
+    "松江": {
+      "lon": 121.23,
+      "lat": 31.03,
+      "kind": "city",
+      "aliases": [
+        "上海",
+        "华亭",
+        "Songjiang",
+        "Shanghai"
+      ]
+    },
+    "景德镇": {
+      "lon": 117.18,
+      "lat": 29.29,
+      "kind": "city",
+      "aliases": [
+        "Jingdezhen"
+      ]
+    },
+    "长沙": {
+      "lon": 112.94,
+      "lat": 28.23,
+      "kind": "city",
+      "aliases": [
+        "潭州",
+        "湖南",
+        "Changsha"
+      ]
+    },
+    "贵阳": {
+      "lon": 106.63,
+      "lat": 26.65,
+      "kind": "city",
+      "aliases": [
+        "贵州",
+        "Guiyang"
+      ]
+    },
+    "昆明": {
+      "lon": 102.83,
+      "lat": 24.88,
+      "kind": "city",
+      "aliases": [
+        "云南",
+        "Kunming"
+      ]
+    },
+    "福州": {
+      "lon": 119.3,
+      "lat": 26.08,
+      "kind": "port",
+      "aliases": [
+        "Fuzhou"
+      ]
+    },
+    "旧金山": {
+      "lon": -122.42,
+      "lat": 37.77,
+      "kind": "city",
+      "aliases": [
+        "硅谷",
+        "San Francisco",
+        "Silicon Valley"
+      ]
+    },
+    "剑桥": {
+      "lon": 0.12,
+      "lat": 52.21,
+      "kind": "city",
+      "aliases": [
+        "Cambridge"
+      ]
+    },
+    "普林斯顿": {
+      "lon": -74.66,
+      "lat": 40.35,
+      "kind": "city",
+      "aliases": [
+        "Princeton"
+      ]
+    }
+  }
+}

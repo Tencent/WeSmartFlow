@@ -53,14 +53,10 @@ def _dashscope_key(user_id: str) -> str:
     .env DASHSCOPE_API_KEY → .env IMG_API_KEY（court 历史配置兼容，
     该项目的 DashScope 系 key 一度统一写在 IMG_API_KEY）。
     """
-    try:
-        from database import get_setting
-
-        key = (get_setting(user_id, "tts_api_key") or "").strip()
-        if key:
-            return key
-    except Exception:  # pylint: disable=broad-except
-        pass
+    key = _user_tts_key(user_id)
+    # 用户填了 Base URL / 模型：这把 Key 属于 OpenAI 兼容服务，不是 DashScope
+    if key and not _user_setting(user_id, "tts_base_url"):
+        return key
     key = os.environ.get("DASHSCOPE_API_KEY", "").strip()
     if key:
         return key
@@ -70,13 +66,56 @@ def _dashscope_key(user_id: str) -> str:
     return _dotenv_value("IMG_API_KEY")
 
 
-def _user_tts_key(user_id: str) -> str:
+def _user_setting(user_id: str, name: str) -> str:
     try:
         from database import get_setting
 
-        return (get_setting(user_id, "tts_api_key") or "").strip()
+        return (get_setting(user_id, name) or "").strip()
     except Exception:  # pylint: disable=broad-except
         return ""
+
+
+def _user_tts_key(user_id: str) -> str:
+    return _user_setting(user_id, "tts_api_key")
+
+
+def _user_compat_settings(user_id: str) -> Optional[dict]:
+    """用户在设置页自配的 OpenAI 兼容 TTS。
+
+    只填 Key → ``None``（沿用 DashScope qwen3-tts）；填了 Base URL 或模型时
+    两者必须齐全，否则抛 ``RuntimeError``，避免把用户的 Key 发给别的供应商。
+    """
+    base_url = _user_setting(user_id, "tts_base_url")
+    model = _user_setting(user_id, "tts_model")
+    if not (base_url or model):
+        return None
+    if not (base_url and model):
+        raise RuntimeError("TTS 配置不完整：Base URL 与模型名称需同时填写。")
+    return {
+        "api_key": _user_tts_key(user_id),
+        "base_url": base_url,
+        "model": model,
+        "voice": _user_setting(user_id, "tts_voice"),
+        "speed": None,
+    }
+
+
+def is_tts_configured(user_id: str) -> bool:
+    """语音合成是否有可用的云端后端（与 :func:`get_tts` 的选择口径一致）。
+
+    本机 macOS ``say`` 只是兜底，不算“已配置”。
+    """
+    if _user_tts_key(user_id):
+        try:
+            _user_compat_settings(user_id)
+        except RuntimeError:
+            return False
+        return True
+    try:
+        compat = _openai_compat_settings()
+    except RuntimeError:
+        return False
+    return bool(compat or _dashscope_key(user_id))
 
 
 def _openai_compat_settings() -> Optional[dict]:
@@ -220,12 +259,16 @@ def get_tts(
         return FallbackTTS(primary, fallback)
 
     compat = None
-    if backend != "cosyvoice" and not _user_tts_key(user_id):
+    if backend != "cosyvoice":
         try:
-            compat = _openai_compat_settings()
+            if _user_tts_key(user_id):
+                # 用户自配：Key（+ 可选 Base URL / 模型）优先于平台配置
+                compat = _user_compat_settings(user_id)
+            else:
+                compat = _openai_compat_settings()
         except RuntimeError:
             # 配置错误不静默切换到其他供应商；跳过语音并留下明确日志
-            logger.error("TTS_* 配置不完整，已跳过语音生成", exc_info=True)
+            logger.error("TTS 配置不完整，已跳过语音生成", exc_info=True)
             return None
 
     if backend == "cosyvoice":
@@ -233,7 +276,7 @@ def get_tts(
             return None
         client: BaseTTS = CosyVoiceTTS(api_key=key)
     elif compat:
-        # 平台 OpenAI 兼容 TTS；用户自配的 DashScope Key 仍优先走 qwen
+        # OpenAI 兼容 TTS（用户自配或平台配置）；只填 Key 的用户走 qwen
         compat_profile = get_provider_gateway().resolve(
             category="audio",
             backend="openai-compatible",
@@ -276,4 +319,4 @@ def get_tts(
     )
 
 
-__all__ = ["get_tts"]
+__all__ = ["get_tts", "is_tts_configured"]

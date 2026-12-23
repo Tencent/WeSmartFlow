@@ -67,6 +67,9 @@ class CanvasBlock(BaseSchema):
         "quiz_batch",
         "explanation",
         "knowledge_card",
+        "viz_card",
+        "quiz_card",
+        "micro_video",
         "pdf",
         "audio",
         "summary",
@@ -121,6 +124,8 @@ class SessionDetail(SessionSchema):
     """带完整消息列表的会话详情"""
 
     messages: list[MessageSchema]
+    # 只读访问（如已发布的每日课程）：前端不应在该会话上发消息或续传
+    readonly: bool = False
 
 
 # ---------- 创建 / 操作 ----------

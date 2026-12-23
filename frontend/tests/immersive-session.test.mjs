@@ -23,7 +23,7 @@ function harness(query, detail) {
     nextTick(fn) { return fn?.(); },
     startImmersive() { starts++; },
   };
-  for (const name of ['imRestoreError', 'imResumePrompt', 'imBackgroundProcessing', 'phase', 'currentTopic', 'currentSessionId', 'imCompleted', 'imGenerating', 'imTab', 'topicInput', 'enableAudio', 'enableExercises', 'imAgentMessages']) {
+  for (const name of ['imRestoreError', 'imResumePrompt', 'imBackgroundProcessing', 'imReadonly', 'imGenProgress', 'phase', 'currentTopic', 'currentSessionId', 'imCompleted', 'imGenerating', 'imTab', 'topicInput', 'enableAudio', 'enableExercises', 'imAgentMessages']) {
     context[name] = { value: null };
   }
   context.canvasBlocks = { value: [] };

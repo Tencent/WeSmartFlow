@@ -1,10 +1,11 @@
-name: agent
+name: edu-agent
 channels:
   - conda-forge
   - defaults
 dependencies:
   - python=3.10
   - nodejs=25
+  - conda-forge::ffmpeg=*=gpl*  # The video exporter uses libx264.
   - pip
   - pip:
       - -r backend/requirements.txt

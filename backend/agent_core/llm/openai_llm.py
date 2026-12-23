@@ -8,9 +8,15 @@ Azure OpenAI、vLLM、Ollama 等）。
 
 from __future__ import annotations
 
+import asyncio
+from collections import OrderedDict
 import os
 import random
+import threading
 import time
+import math
+import weakref
+from email.utils import parsedate_to_datetime
 from typing import Any, AsyncGenerator, Dict, List, Optional
 from urllib.parse import urlparse
 
@@ -20,16 +26,119 @@ from .base import (
     BaseLLM,
     LLMResponse,
     StreamChunkEvent,
-    ToolCallDeltaEvent,
-    StreamFinishEvent,
     StreamEvent,
+    StreamFinishEvent,
+    ToolCallDeltaEvent,
     ToolCallRequest,
 )
+
+_REAL_OPENAI_CLS = OpenAI
+_REAL_ASYNC_OPENAI_CLS = AsyncOpenAI
+
+_CLIENT_POOL_MAX = 32
+_SYNC_CLIENT_LOCK = threading.Lock()
+_SYNC_CLIENT_POOL: OrderedDict[tuple[str, str, float], OpenAI] = OrderedDict()
+
+# Per-event-loop cache for AsyncOpenAI so clients reuse HTTP/2 & TLS keep-alive
+# pools within a running loop without ever leaking across closed test loops.
+_ASYNC_CLIENT_POOLS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, OrderedDict[tuple[str, str, float], AsyncOpenAI]]" = weakref.WeakKeyDictionary()
+
+
+def close_cached_clients() -> None:
+    """Close all cached synchronous OpenAI clients (for clean shutdown)."""
+    with _SYNC_CLIENT_LOCK:
+        clients = list(_SYNC_CLIENT_POOL.values())
+        _SYNC_CLIENT_POOL.clear()
+    for client in clients:
+        try:
+            client.close()
+        except Exception:  # pylint: disable=broad-except
+            pass
+
+
+async def aclose_cached_clients() -> None:
+    """Close cached AsyncOpenAI clients bound to the current event loop (and sync pool)."""
+    close_cached_clients()
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    pool = _ASYNC_CLIENT_POOLS.pop(loop, None)
+    if not pool:
+        return
+    for client in list(pool.values()):
+        try:
+            await client.close()
+        except Exception:  # pylint: disable=broad-except
+            pass
 
 
 # ---------------------------------------------------------------------------
 # 内部工具函数
 # ---------------------------------------------------------------------------
+
+
+def _retry_after_seconds(value) -> Optional[float]:
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        try:
+            when = parsedate_to_datetime(value)
+            if when.tzinfo is None:
+                return None
+            seconds = max(0.0, when.timestamp() - time.time())
+        except (TypeError, ValueError, OverflowError, OSError):
+            return None
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
+
+
+def _error_diagnostics(exc: Exception) -> Dict[str, Any]:
+    """Retain safe transport evidence without credentials or request bodies."""
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", {}) or {}
+    result: Dict[str, Any] = {"exception_type": type(exc).__name__}
+    status = getattr(exc, "status_code", None) or getattr(response, "status_code", None)
+    if status is not None:
+        result["http_status"] = status
+    if status == 429:
+        retry_after = _retry_after_seconds(headers.get("retry-after"))
+        if retry_after is not None:
+            result["retry_after_seconds"] = retry_after
+    content_type = headers.get("content-type")
+    if content_type:
+        result["content_type"] = content_type
+    request_id = getattr(exc, "request_id", None)
+    if not request_id:
+        request_id = next(
+            (
+                headers.get(key)
+                for key in ("x-request-id", "x-tc-requestid", "x-trace-id", "trace-id")
+                if headers.get(key)
+            ),
+            None,
+        )
+    if request_id:
+        result["provider_request_id"] = request_id
+    # The SDK often reduces DNS/TLS/socket/protocol failures to "Connection
+    # error.". Keep typed causes, never exception messages that may contain
+    # proxy credentials, request URLs or headers.
+    causes = []
+    seen = {id(exc)}
+    cause = exc.__cause__ or exc.__context__
+    while cause is not None and id(cause) not in seen and len(causes) < 8:
+        seen.add(id(cause))
+        row = {"exception_type": type(cause).__name__}
+        for key in ("errno", "winerror", "verify_code"):
+            value = getattr(cause, key, None)
+            if isinstance(value, int):
+                row[key] = value
+        causes.append(row)
+        cause = cause.__cause__ or cause.__context__
+    if causes:
+        result["cause_chain"] = causes
+    return result
 
 
 def _is_official_openai_endpoint(base_url: Optional[str]) -> bool:
@@ -253,22 +362,74 @@ class OpenAILLM(BaseLLM):
     # 内部工具
     # ------------------------------------------------------------------
 
-    def _make_client(self) -> OpenAI:
-        """创建同步 OpenAI 客户端。"""
-        kw: Dict[str, Any] = {"api_key": self.api_key}
+    def _client_kwargs(self) -> Dict[str, Any]:
+        """客户端参数：超时显式下传；SDK 自带重试关闭，由本类重试循环统一负责，
+        避免 SDK 2 次 × 外层 N 次的重试叠加导致一次调用卡住数分钟。"""
+        kw: Dict[str, Any] = {
+            "api_key": self.api_key,
+            "timeout": self.timeout,
+            "max_retries": 0,
+        }
         if self.base_url:
             kw["base_url"] = self.base_url
-        return OpenAI(**kw)
+        return kw
+
+    def _make_client(self) -> OpenAI:
+        """获取或复用同步 OpenAI 客户端（保持 TCP/TLS keep-alive 连接池）。"""
+        if OpenAI is not _REAL_OPENAI_CLS:
+            return OpenAI(**self._client_kwargs())
+        key = (self.base_url or "", self.api_key or "", float(self.timeout))
+        with _SYNC_CLIENT_LOCK:
+            client = _SYNC_CLIENT_POOL.get(key)
+            if client is not None:
+                _SYNC_CLIENT_POOL.move_to_end(key)
+                return client
+            client = OpenAI(**self._client_kwargs())
+            _SYNC_CLIENT_POOL[key] = client
+            while len(_SYNC_CLIENT_POOL) > _CLIENT_POOL_MAX:
+                _, evicted = _SYNC_CLIENT_POOL.popitem(last=False)
+                try:
+                    evicted.close()
+                except Exception:  # pylint: disable=broad-except
+                    pass
+            return client
 
     def _make_async_client(self) -> AsyncOpenAI:
-        """创建异步 OpenAI 客户端。"""
-        kw: Dict[str, Any] = {"api_key": self.api_key}
-        if self.base_url:
-            kw["base_url"] = self.base_url
-        return AsyncOpenAI(**kw)
+        """获取或复用绑定到当前事件循环的异步 OpenAI 客户端。"""
+        if AsyncOpenAI is not _REAL_ASYNC_OPENAI_CLS:
+            return AsyncOpenAI(**self._client_kwargs())
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return AsyncOpenAI(**self._client_kwargs())
+        key = (self.base_url or "", self.api_key or "", float(self.timeout))
+        pool = _ASYNC_CLIENT_POOLS.get(loop)
+        if pool is None:
+            pool = OrderedDict()
+            _ASYNC_CLIENT_POOLS[loop] = pool
+        client = pool.get(key)
+        if client is not None:
+            pool.move_to_end(key)
+            return client
+        client = AsyncOpenAI(**self._client_kwargs())
+        pool[key] = client
+        while len(pool) > _CLIENT_POOL_MAX:
+            _, evicted = pool.popitem(last=False)
+            try:
+                loop.create_task(evicted.close())
+            except Exception:  # pylint: disable=broad-except
+                pass
+        return client
 
-    def _compute_retry_delay(self, attempt: int) -> float:
-        """指数退避 + 随机抖动。"""
+    def _compute_retry_delay(
+        self, attempt: int, exc: Optional[Exception] = None
+    ) -> float:
+        """指数退避 + 随机抖动；遇到 429 Retry-After 时尊重服务端建议（封顶 60s）。"""
+        if exc is not None:
+            diag = _error_diagnostics(exc)
+            ra = diag.get("retry_after_seconds")
+            if isinstance(ra, (int, float)) and ra > 0:
+                return min(60.0, float(ra))
         delay = min(
             self.retry_max_delay, self.retry_base_delay * (2 ** max(attempt - 1, 0))
         )
@@ -356,9 +517,10 @@ class OpenAILLM(BaseLLM):
                             "model": self.model_name,
                             "attempts": attempt,
                             "retryable": retryable,
+                            **_error_diagnostics(exc),
                         },
                     )
-                time.sleep(self._compute_retry_delay(attempt))
+                time.sleep(self._compute_retry_delay(attempt, exc))
 
         # 不应到达此处
         return LLMResponse(
@@ -398,9 +560,10 @@ class OpenAILLM(BaseLLM):
                             "model": self.model_name,
                             "attempts": attempt,
                             "retryable": retryable,
+                            **_error_diagnostics(exc),
                         },
                     )
-                await asyncio.sleep(self._compute_retry_delay(attempt))
+                await asyncio.sleep(self._compute_retry_delay(attempt, exc))
 
         return LLMResponse(
             content="Error: unknown", finish_reason="error", metadata={"error": True}
@@ -473,46 +636,69 @@ class OpenAILLM(BaseLLM):
                 arguments_so_far=buf["arguments"],
             )
 
-        try:
-            client = self._make_async_client()
-            stream = await client.chat.completions.create(**kw)
-            async for chunk in stream:
-                # usage 只在最后一个 chunk 里
-                if hasattr(chunk, "usage") and chunk.usage:
-                    usage = _extract_usage(chunk.usage)
-                if not chunk.choices:
+        total_attempts = self.max_retries + 1
+        emitted_any = False
+        attempt_used = 1
+
+        for attempt in range(1, total_attempts + 1):
+            attempt_used = attempt
+            stream = None
+            try:
+                client = self._make_async_client()
+                stream = await client.chat.completions.create(**kw)
+                async for chunk in stream:
+                    # usage 只在最后一个 chunk 里
+                    if hasattr(chunk, "usage") and chunk.usage:
+                        usage = _extract_usage(chunk.usage)
+                    if not chunk.choices:
+                        continue
+                    choice = chunk.choices[0]
+                    if choice.finish_reason:
+                        finish_reason = choice.finish_reason
+
+                    delta = choice.delta
+                    if not delta:
+                        continue
+
+                    # 累积文本内容
+                    if delta.content:
+                        emitted_any = True
+                        accumulated += delta.content
+                        yield StreamChunkEvent(delta=delta.content, content=accumulated)
+
+                    # 累积 tool_calls，同时 yield 分片事件
+                    for enum_idx, tc_delta in enumerate(delta.tool_calls or []):
+                        emitted_any = True
+                        async for tc_event in _accum_tc(tc_delta, enum_idx):
+                            yield tc_event
+                break
+
+            except Exception as exc:  # pylint: disable=broad-except
+                retryable = (not emitted_any) and self._is_retryable(exc)
+                if retryable and attempt < total_attempts:
+                    await asyncio.sleep(self._compute_retry_delay(attempt, exc))
                     continue
-                choice = chunk.choices[0]
-                if choice.finish_reason:
-                    finish_reason = choice.finish_reason
-
-                delta = choice.delta
-                if not delta:
-                    continue
-
-                # 累积文本内容
-                if delta.content:
-                    accumulated += delta.content
-                    yield StreamChunkEvent(delta=delta.content, content=accumulated)
-
-                # 累积 tool_calls，同时 yield 分片事件
-                for enum_idx, tc_delta in enumerate(delta.tool_calls or []):
-                    async for tc_event in _accum_tc(tc_delta, enum_idx):
-                        yield tc_event
-
-        except Exception as exc:  # pylint: disable=broad-except
-            yield StreamFinishEvent(
-                response=LLMResponse(
-                    content=accumulated,
-                    finish_reason="error",
-                    metadata={
-                        "error": True,
-                        "error_message": str(exc),
-                        "model": self.model_name,
-                    },
+                yield StreamFinishEvent(
+                    response=LLMResponse(
+                        content=accumulated,
+                        finish_reason="error",
+                        metadata={
+                            "error": True,
+                            "error_message": str(exc),
+                            "model": self.model_name,
+                            "attempts": attempt,
+                            "retryable": retryable,
+                            **_error_diagnostics(exc),
+                        },
+                    )
                 )
-            )
-            return
+                return
+            finally:
+                if stream is not None and hasattr(stream, "close"):
+                    try:
+                        await stream.close()
+                    except Exception:  # pylint: disable=broad-except
+                        pass
 
         # 将累积的 tool_calls_buf 解析为 ToolCallRequest 列表
         tool_calls: List[ToolCallRequest] = []
@@ -536,7 +722,7 @@ class OpenAILLM(BaseLLM):
                 tool_calls=tool_calls,
                 finish_reason=finish_reason,
                 usage=usage,
-                metadata={"model": self.model_name},
+                metadata={"model": self.model_name, "attempts": attempt_used},
             )
         )
 

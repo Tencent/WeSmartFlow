@@ -37,102 +37,32 @@
         </button>
       </div>
 
-      <!-- Nav -->
+      <!-- Nav：奥卡姆剃刀 4 项平铺主导航 -->
       <nav class="sidebar-nav">
-        <!-- 收藏（issue #68） -->
-        <div v-if="favoriteItems.length" class="nav-group">
-          <div class="nav-group-label">★ 收藏</div>
-          <router-link
-            v-for="item in favoriteItems"
-            :key="item.path"
-            :to="item.path"
-            class="nav-item"
-            :title="sidebarCollapsed ? item.label : ''"
-          >
-            <span class="nav-icon" v-html="item.icon" />
-            <span class="nav-label">{{ item.label }}</span>
-          </router-link>
-        </div>
-
-        <!-- 学习 -->
-        <div class="nav-group">
-          <div class="nav-group-label">学习</div>
-          <router-link
-            v-for="item in learnNav"
-            :key="item.path"
-            :to="item.path"
-            class="nav-item"
-            :title="sidebarCollapsed ? item.label : ''"
-          >
-            <span class="nav-icon" v-html="item.icon" />
-            <span class="nav-label">{{ item.label }}</span>
-            <span
-              v-if="item.badge"
-              class="nav-badge"
-              :class="item.badgeType || 'brand'"
-              >{{ item.badge }}</span
-            >
-            <button
-              class="nav-fav"
-              :class="{ active: isFavorite(item.path) }"
-              title="收藏到顶部"
-              @click.prevent.stop="toggleFavorite(item.path)"
-            >
-              {{ isFavorite(item.path) ? "★" : "☆" }}
-            </button>
-          </router-link>
-        </div>
-
-        <!-- 内容 -->
-        <div class="nav-group">
-          <div class="nav-group-label">内容</div>
-          <router-link
-            v-for="item in contentNav"
-            :key="item.path"
-            :to="item.path"
-            class="nav-item"
-            :title="sidebarCollapsed ? item.label : ''"
-          >
-            <span class="nav-icon" v-html="item.icon" />
-            <span class="nav-label">{{ item.label }}</span>
-            <span v-if="item.badge" class="nav-badge">{{ item.badge }}</span>
-            <button
-              class="nav-fav"
-              :class="{ active: isFavorite(item.path) }"
-              title="收藏到顶部"
-              @click.prevent.stop="toggleFavorite(item.path)"
-            >
-              {{ isFavorite(item.path) ? "★" : "☆" }}
-            </button>
-          </router-link>
-        </div>
-
-        <!-- 个人 -->
-        <div class="nav-group">
-          <div class="nav-group-label">个人</div>
-          <router-link
-            v-for="item in personalNav"
-            :key="item.path"
-            :to="item.path"
-            class="nav-item"
-            :title="sidebarCollapsed ? item.label : ''"
-          >
-            <span class="nav-icon" v-html="item.icon" />
-            <span class="nav-label">{{ item.label }}</span>
-            <button
-              class="nav-fav"
-              :class="{ active: isFavorite(item.path) }"
-              title="收藏到顶部"
-              @click.prevent.stop="toggleFavorite(item.path)"
-            >
-              {{ isFavorite(item.path) ? "★" : "☆" }}
-            </button>
-          </router-link>
-        </div>
+        <router-link
+          v-for="item in mainNav"
+          :key="item.path"
+          :to="item.path"
+          class="nav-item"
+          :class="{ 'is-active': isNavActive(item) }"
+          :title="sidebarCollapsed ? item.label : ''"
+        >
+          <span class="nav-icon" v-html="item.icon" />
+          <span class="nav-label">{{ item.label }}</span>
+        </router-link>
       </nav>
 
-      <!-- 底部 -->
+      <!-- 底部：设置 + 主题 + 个人 + 退出 -->
       <div class="sidebar-footer">
+        <router-link
+          to="/settings"
+          class="nav-item footer-nav-item"
+          :class="{ 'is-active': route.path === '/settings' }"
+          :title="sidebarCollapsed ? '设置' : ''"
+        >
+          <span class="nav-icon" v-html="settingsIcon" />
+          <span class="nav-label">设置</span>
+        </router-link>
         <!-- 主题切换 -->
         <button
           class="theme-toggle"
@@ -235,7 +165,7 @@
     </aside>
 
     <!-- Main -->
-    <main class="main-content">
+    <main ref="mainContentRef" class="main-content">
       <router-view v-slot="{ Component }">
         <transition name="page" mode="out-in">
           <component :is="Component" />
@@ -259,11 +189,21 @@ const { isDark, toggleTheme } = useTheme();
 const {
   clearAuth,
   userName: authUserName,
+  userProfile,
   isAuthenticated,
   setUserProfile,
 } = useAuth();
 const compactViewport = window.matchMedia("(max-width: 700px)");
 const sidebarCollapsed = ref(compactViewport.matches);
+const mainContentRef = ref(null);
+
+watch(
+  () => route.fullPath,
+  () => {
+    mainContentRef.value?.scrollTo({ top: 0, left: 0 });
+    window.scrollTo(0, 0);
+  },
+);
 
 function syncSidebarToViewport(event) {
   sidebarCollapsed.value = event.matches;
@@ -303,19 +243,30 @@ async function fetchUserInfo() {
     const data = await userApi.getMe();
     setUserProfile(data);
   } catch (e) {
+    if (e?.status === 401) return;
     console.error("获取用户信息失败", e);
   }
 }
 
-// 监听认证状态和路由变化，登录后自动拉取用户信息
+// 仅在登录态生效且尚未加载 profile 时拉取一次用户信息，避免每次路由切换重复请求 /api/user
 // admin 路由下完全不碰普通用户 API，避免 401 把页面冲到 /login
+const isAdminOrStandalone = computed(
+  () => Boolean(route.meta.standalone) || route.path.startsWith("/admin"),
+);
+let userInfoFetchedForToken = "";
+
 watch(
-  () => [isLoginPage.value, isAuthenticated.value, route.path],
-  ([onLogin, authed, path]) => {
-    if (route.meta.standalone || (path && path.startsWith("/admin"))) return;
-    if (!onLogin && authed) {
-      fetchUserInfo();
+  () => [isLoginPage.value, isAuthenticated.value, isAdminOrStandalone.value],
+  ([onLogin, authed, standalone]) => {
+    if (!authed) {
+      userInfoFetchedForToken = "";
+      return;
     }
+    if (onLogin || standalone) return;
+    const currentToken = localStorage.getItem("wesmartflow-token") || "";
+    if (userProfile.value && userInfoFetchedForToken === currentToken) return;
+    userInfoFetchedForToken = currentToken;
+    fetchUserInfo();
   },
   { immediate: true },
 );
@@ -326,99 +277,41 @@ function handleLogout() {
   router.replace("/login");
 }
 
-// 侧边栏收藏（issue #68）：localStorage 持久化，收藏的入口置顶分组
-const allNavPaths = () => [...learnNav, ...contentNav, ...personalNav];
-const favorites = ref(
-  (() => {
-    try {
-      return JSON.parse(localStorage.getItem("wsf-nav-favorites") || "[]");
-    } catch {
-      return [];
-    }
-  })(),
-);
-function isFavorite(path) {
-  return favorites.value.includes(path);
-}
-function toggleFavorite(path) {
-  const i = favorites.value.indexOf(path);
-  if (i >= 0) favorites.value.splice(i, 1);
-  else favorites.value.push(path);
-  localStorage.setItem("wsf-nav-favorites", JSON.stringify(favorites.value));
-}
-const favoriteItems = computed(() =>
-  allNavPaths().filter((i) => favorites.value.includes(i.path)),
-);
-
-// 核心：知识大脑相关
-// 学习：主动学习行为
-const learnNav = [
+// 4 项平铺主导航：学习 → 发现 → 知识大脑 → 资料库
+const mainNav = [
   {
     path: "/chat",
-    label: "AI 辅导",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>`,
+    label: "学习",
+    matchPrefixes: ["/chat", "/immersive", "/video-learning", "/sessions"],
+    icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>`,
   },
   {
-    path: "/quiz",
-    label: "练习出题",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>`,
-  },
-  {
-    path: "/sessions",
-    label: "学习历史",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
-  },
-  {
-    path: "/explore",
-    label: "探索",
-    badge: "NEW",
-    badgeType: "hot",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polygon points="16 8 14 14 8 16 10 10 16 8"/></svg>`,
-  },
-];
-
-// 内容：知识素材与可视化
-const contentNav = [
-  {
-    path: "/documents",
-    label: "文档管理",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
-  },
-  {
-    path: "/brief",
-    label: "每日简报",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 22h16a2 2 0 002-2V4a2 2 0 00-2-2H8a2 2 0 00-2 2v16a2 2 0 01-2 2zm0 0a2 2 0 01-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8z"/></svg>`,
+    path: "/discover",
+    label: "发现",
+    matchPrefixes: ["/discover", "/daily", "/explore"],
+    icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polygon points="16 8 14 14 8 16 10 10 16 8"/></svg>`,
   },
   {
     path: "/graph",
     label: "知识大脑",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
+    matchPrefixes: ["/graph", "/quiz"],
+    icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`,
   },
   {
-    path: "/dashboard",
-    label: "今日学习",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+    path: "/documents",
+    label: "资料库",
+    matchPrefixes: ["/documents"],
+    icon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`,
   },
 ];
 
-// 个人
-const personalNav = [
-  {
-    path: "/profile",
-    label: "我的档案",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
-  },
-  {
-    path: "/weclaw",
-    label: "微信助手",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>`,
-  },
-  {
-    path: "/settings",
-    label: "设置",
-    icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>`,
-  },
-];
+const settingsIcon = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>`;
+
+function isNavActive(item) {
+  return (item.matchPrefixes || [item.path]).some(
+    (prefix) => route.path === prefix || route.path.startsWith(`${prefix}/`),
+  );
+}
 </script>
 
 <style scoped>
@@ -446,8 +339,6 @@ const personalNav = [
 }
 .sidebar-collapsed .logo-text,
 .sidebar-collapsed .nav-label,
-.sidebar-collapsed .nav-badge,
-.sidebar-collapsed .nav-group-label,
 .sidebar-collapsed .tt-label,
 .sidebar-collapsed .user-info,
 .sidebar-collapsed .sidebar-user > svg,
@@ -464,26 +355,6 @@ const personalNav = [
 .sidebar-collapsed .nav-item {
   justify-content: center;
   padding: 8px;
-}
-
-.nav-fav {
-  margin-left: auto;
-  border: none;
-  background: none;
-  color: var(--text-dim);
-  font-size: 13px;
-  line-height: 1;
-  padding: 2px;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.nav-item:hover .nav-fav,
-.nav-fav.active {
-  opacity: 1;
-}
-.nav-fav.active {
-  color: #f5a623;
 }
 .sidebar-collapsed .nav-icon {
   opacity: 0.8;
@@ -570,74 +441,55 @@ const personalNav = [
 /* Nav */
 .sidebar-nav {
   flex: 1;
-  padding: 10px 8px;
+  padding: 14px 10px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.nav-group {
-  margin-bottom: 4px;
-}
-.nav-group-label {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-dim);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  padding: 6px 10px 4px;
+  gap: 4px;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
   color: var(--text-secondary);
   text-decoration: none;
   transition: var(--transition);
-  margin-bottom: 1px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
+}
+.footer-nav-item {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
 }
 .nav-item:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.nav-item.router-link-active {
+.nav-item.router-link-active,
+.nav-item.is-active {
   background: var(--brand-dim);
   color: var(--brand-light);
-  border: 1px solid rgba(99, 102, 241, 0.14);
+  border-color: rgba(99, 102, 241, 0.18);
 }
 
 .nav-icon {
   display: flex;
   align-items: center;
-  opacity: 0.65;
+  opacity: 0.68;
   flex-shrink: 0;
 }
 .nav-item:hover .nav-icon,
-.nav-item.router-link-active .nav-icon {
+.nav-item.router-link-active .nav-icon,
+.nav-item.is-active .nav-icon {
   opacity: 1;
 }
 .nav-label {
   flex: 1;
-}
-
-.nav-badge {
-  font-size: 9px;
-  font-weight: 700;
-  background: var(--gradient-brand);
-  color: white;
-  padding: 1px 5px;
-  border-radius: var(--radius-full);
-}
-.nav-badge.hot {
-  color: #fff7ed;
-  background: linear-gradient(135deg, #f97316, #ef4444);
-  box-shadow: 0 0 14px rgb(249 115 22 / 35%);
 }
 
 /* Footer */

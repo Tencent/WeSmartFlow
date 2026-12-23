@@ -1316,8 +1316,8 @@
     if (!fromPortal) return;
     const a = $('wsfLink');
     if (!a) return;
-    a.textContent = '← 返回探索';
-    a.href = '/#/explore';
+    a.textContent = '← 返回互动世界';
+    a.href = '/#/discover?tab=worlds';
     a.removeAttribute('target');
     a.removeAttribute('rel');
   }

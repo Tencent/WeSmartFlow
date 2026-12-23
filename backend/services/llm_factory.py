@@ -228,6 +228,7 @@ def create_openai_llm(
     scene: str = "unknown",
     is_system: bool = False,
     timeout: Optional[int] = None,
+    max_retries: Optional[int] = None,
 ) -> BaseLLM:
     """创建 OpenAI 兼容 LLM 实例，并在外层装配额度与记账 hook。
 
@@ -256,7 +257,9 @@ def create_openai_llm(
         timeout=timeout if timeout is not None else int(profile.retry.timeout_seconds),
         api_key=api_key,
         base_url=base_url or None,
-        max_retries=profile.retry.max_retries,
+        max_retries=(
+            max_retries if max_retries is not None else profile.retry.max_retries
+        ),
         retry_base_delay=profile.retry.base_delay_seconds,
         retry_max_delay=profile.retry.max_delay_seconds,
     )
@@ -309,6 +312,10 @@ def get_llm(
     用户自配 OpenAI key 不限额；
     只有 fallback 到平台 OpenAI key 时才会消耗免费对话额度。
     """
+    if user_id == SYSTEM_USER_ID:
+        # 系统保留用户的调用一律按系统任务记账，不做额度拦截
+        with_quota = False
+
     # 一次性读取用户配置
     user_key = _get_cfg(user_id, "llm_api_key", "")
     base_url = _get_cfg(user_id, "llm_base_url", "")
@@ -319,7 +326,9 @@ def get_llm(
         # 检查必须的用户配置项是否齐全
         if not base_url or not model:
             raise RuntimeError(
-                "用户配置的 LLM 不完整。请确保同时设置了 llm_api_key, llm_base_url 和 llm_model。"
+                "你在设置页填写了自己的 LLM API Key，但 Base URL 或模型名称还没填。"
+                "请补全（需同时设置 llm_api_key、llm_base_url 和 llm_model），"
+                "或在设置页清除这个 Key 以使用平台默认模型。"
             )
 
         return create_openai_llm(

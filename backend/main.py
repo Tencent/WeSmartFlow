@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from config import (
@@ -30,6 +31,12 @@ from routers.documents import router as documents_router
 from routers.quiz import router as quiz_router
 from routers.users import router as user_router
 from routers.brief import router as brief_router
+from routers.daily_courses import router as daily_courses_router
+from routers.admin_daily_courses import router as admin_daily_courses_router
+from routers.admin_daily_courses import (
+    report_router as daily_course_video_report_router,
+)
+from routers.video_learning import router as video_learning_router
 from routers.immersive import router as immersive_router
 from routers.settings import router as settings_router
 from routers.auth import router as auth_router
@@ -108,6 +115,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -148,6 +157,10 @@ app.include_router(documents_router)
 app.include_router(quiz_router)
 app.include_router(user_router)
 app.include_router(brief_router)
+app.include_router(daily_courses_router)
+app.include_router(admin_daily_courses_router)
+app.include_router(daily_course_video_report_router)
+app.include_router(video_learning_router)
 app.include_router(settings_router)
 app.include_router(immersive_router)
 app.include_router(cards_gen_router)
@@ -222,6 +235,24 @@ def on_startup():
     except Exception as exc:  # pylint: disable=broad-except
         log.warning("启动 KG 后台周期任务失败: %s", exc)
 
+    # 每日课程：清理中断任务 + 定时选题循环（DAILY_COURSES_AUTO_RUN=true 才会自动选题）
+    try:
+        from services.daily_courses.pipeline import start_background
+
+        start_background()
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("启动每日课程后台任务失败: %s", exc)
+
+    # 个性化视频学习：服务重启后清理中断状态
+    try:
+        from services.video_learning.service import (
+            start_background as start_video_learning_bg,
+        )
+
+        start_video_learning_bg()
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("初始化个性化视频学习后台状态失败: %s", exc)
+
     # 启动 proposal 异步落盘 worker（admin approve 后调 MdAuthor 写 OKF .md）
     try:
         from services.apply_worker import start_apply_worker
@@ -284,6 +315,63 @@ async def on_shutdown():
         await stop_kg_background_loops()
     except Exception as exc:  # pylint: disable=broad-except
         log.warning("关闭 KG 后台周期任务失败: %s", exc)
+
+    try:
+        from services.daily_courses.pipeline import stop_background
+
+        await stop_background()
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("关闭每日课程后台任务失败: %s", exc)
+
+    try:
+        from services.video_learning.service import (
+            stop_background as stop_video_learning_bg,
+        )
+
+        await stop_video_learning_bg()
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("关闭个性化视频学习后台任务失败: %s", exc)
+
+    # 取消沉浸式后台任务与每日课程视频导出任务
+    try:
+        from services.immersive.job_manager import immersive_jobs
+
+        await immersive_jobs.stop_all()
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("关闭沉浸式后台任务失败: %s", exc)
+
+    try:
+        from services.daily_courses import export_jobs
+
+        await export_jobs.stop_all()
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("关闭每日课程导出任务失败: %s", exc)
+
+    # 关闭常驻 Chromium/Node 渲染校验热池
+    try:
+        from services.explainer_video.lab.director.render.canvas import (
+            close_production_pools,
+        )
+
+        close_production_pools()
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("关闭渲染校验热池失败: %s", exc)
+
+    # 关闭缓存的 LLM HTTP 连接池
+    try:
+        from agent_core.llm.openai_llm import aclose_cached_clients
+
+        await aclose_cached_clients()
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("关闭 LLM 连接池失败: %s", exc)
+
+    # 关闭预检线程池
+    try:
+        from services.tutor_service import _KG_PRERAG_EXECUTOR
+
+        _KG_PRERAG_EXECUTOR.shutdown(wait=False, cancel_futures=True)
+    except Exception as exc:  # pylint: disable=broad-except
+        log.warning("关闭 KG 预检线程池失败: %s", exc)
 
 
 @app.get("/health")
